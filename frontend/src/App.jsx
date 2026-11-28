@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { Routes, Route } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import Home from "./pages/Home";
@@ -8,6 +7,7 @@ import Menu from "./pages/Menu";
 import Orders from "./pages/Orders";
 import Cart from "./pages/Cart";
 import Profile from "./pages/Profile";
+import Branches from "./pages/Branches";
 import Checkout from "./pages/Checkout";
 import OrderDetails from "./pages/OrderDetails";
 function App() {
@@ -24,6 +24,7 @@ function App() {
         <Route path="/profile" element={<Profile />} />
         <Route path="/checkout" element={<Checkout />} />
         <Route path="/orders/:orderId" element={<OrderDetails />} />
+        <Route path="/admin/branches" element={<Branches />} />
       </Routes>
     </div>
   );

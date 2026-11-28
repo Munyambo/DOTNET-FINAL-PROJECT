@@ -35,6 +35,11 @@ function Navbar() {
         <Link className="nav-link text-white" to="/profile">Profile</Link>
       </>
     )}
+    {role === "Admin" && (
+  <>
+    <Link className="nav-link text-white" to="/admin/branches">Branches</Link>
+  </>
+)}
 
     {token && (
       <div className="ms-auto text-white">

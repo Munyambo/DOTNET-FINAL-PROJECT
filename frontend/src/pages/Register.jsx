@@ -5,12 +5,12 @@ import { register } from "../services/authService";
 function Register() {
   const navigate = useNavigate();
   const [form, setForm] = useState({
-    name: "",
+    fullName: "",  
     email: "",
     password: "",
     phone: "",
     address: "",
-  });
+});
   const [error, setError] = useState("");
 
   // one function updates whichever field the user is typing in
@@ -20,6 +20,7 @@ function Register() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    console.log("sending:", form);
     setError("");
 
     try {
@@ -38,7 +39,7 @@ function Register() {
       <form onSubmit={handleSubmit}>
         <div className="mb-3">
           <label className="form-label">Full Name</label>
-          <input name="name" className="form-control" value={form.name} onChange={handleChange} required />
+          <input name="fullName" className="form-control" value={form.fullName} onChange={handleChange} required />          <input name="name" className="form-control" value={form.name} onChange={handleChange} required />
         </div>
         <div className="mb-3">
           <label className="form-label">Email</label>

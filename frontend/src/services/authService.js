@@ -21,5 +21,5 @@ export async function register(data) {
     body: JSON.stringify(data),
   });
   await check(res);
-  return res.json();
+  return res.text();
 }
