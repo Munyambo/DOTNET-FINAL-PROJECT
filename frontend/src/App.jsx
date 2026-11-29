@@ -23,8 +23,7 @@ function App() {
         <Route path="/cart" element={<Cart />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/checkout" element={<Checkout />} />
-        <Route path="/orders/:orderId" element={<OrderDetails />} />
-        <Route path="/admin/branches" element={<Branches />} />
+        <Route path="/orders/:id" element={<OrderDetails />} />        <Route path="/admin/branches" element={<Branches />} />
       </Routes>
     </div>
   );
