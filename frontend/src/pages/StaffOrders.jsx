@@ -28,7 +28,7 @@ const fakeOrders = [
   },
 ];
 
-function Orders() {
+function StaffOrders() {
   const [orders, setOrders] = useState(fakeOrders);
   const [selected, setSelected] = useState(null); // the order shown in the details panel
   const [newStatus, setNewStatus] = useState("");
@@ -158,4 +158,4 @@ function Orders() {
   );
 }
 
-export default Orders;
+export default StaffOrders;
