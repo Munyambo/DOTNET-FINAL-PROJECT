@@ -8,6 +8,7 @@ using RMSWebApi.Models;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using Microsoft.AspNetCore.RateLimiting;
 
 
 namespace RMSWebApi.Controllers
@@ -43,20 +44,22 @@ namespace RMSWebApi.Controllers
             return totp.VerifyTotp(code, out _, new VerificationWindow(1, 1));
         }
 
+        //Login
+        [EnableRateLimiting("login")]
         [HttpPost]
         public IActionResult Login(LoginRequest request)
         {
-            // 1. Find the user
+            // first find the user
             var user = _context.UsersR.FirstOrDefault(u => u.Email == request.Email);
             if (user == null) return Unauthorized("Wrong email or password.");
 
-            // 2. Check the password
+            // second check the password
             if (user.PasswordHash != HashPassword(request.Password)) return Unauthorized("Wrong email or password.");
 
-            // 3. Check the account is active
+            // third check the account is active
             if (!user.IsActive) return Unauthorized("This account is deactivated.");
 
-            // 3b. MFA: if it is on, a correct code is needed
+            // then the Multi-Factor-Authentication: if it is on, a correct code is needed
             if (user.TwoFactorEnabled)
             {
                 if (string.IsNullOrEmpty(request.Code))
@@ -66,7 +69,7 @@ namespace RMSWebApi.Controllers
                     return Unauthorized("Wrong code.");
             }
 
-            // 4. Make the token (the wristband)
+            // fourth make the token (the wristband)
             var claims = new[]
             {
                 new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
@@ -81,7 +84,7 @@ namespace RMSWebApi.Controllers
                 expires: DateTime.Now.AddHours(3),
                 signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
 
-            // 5. Send it back
+            // lastly send it back
             return Ok(new
             {
                 token = new JwtSecurityTokenHandler().WriteToken(token),
@@ -91,14 +94,20 @@ namespace RMSWebApi.Controllers
             });
         }
 
+        // Register
+        [EnableRateLimiting("login")]
         [HttpPost]
         public IActionResult Register(RegisterRequest request)
         {
-            // 1. Is the email already used?
+            // validation rule: password must be strong enough
+            if (request.Password.Length < 6)
+                return BadRequest("Password must be at least 6 characters.");
+
+            // first is the email already used?
             if (_context.UsersR.Any(user=> user.Email == request.Email))
                 return BadRequest("This email is already registered.");
 
-            // 2. Save the login in UsersR
+            // second save the login in UsersR
             var user = new UsersR
             {
                 Email = request.Email,
@@ -109,7 +118,7 @@ namespace RMSWebApi.Controllers
             _context.UsersR.Add(user);
             _context.SaveChanges(); // now user.Id has a value
 
-            // 3. Save the customer details, linked to that login
+            // third save the customer details, linked to that login
             var customer = new Customer
             {
                 FullName = request.FullName,
