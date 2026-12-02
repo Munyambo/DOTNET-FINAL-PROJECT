@@ -4,6 +4,7 @@
     PasswordHash NVARCHAR(200) NOT NULL,
     Role NVARCHAR(20) NOT NULL CHECK (Role IN ('Admin', 'Staff', 'Customer')),
     IsActive BIT NOT NULL DEFAULT 1
+
 );
 
 CREATE TABLE Branches (
@@ -62,3 +63,8 @@ CREATE TABLE OrderItems (
     SpecialInstructions NVARCHAR(300) NULL,
     UnitPrice DECIMAL(18,2) NOT NULL
 );
+
+
+--MFA--
+ALTER TABLE UsersR ADD TwoFactorSecret NVARCHAR(100) NULL;
+ALTER TABLE UsersR ADD TwoFactorEnabled BIT NOT NULL DEFAULT 0;

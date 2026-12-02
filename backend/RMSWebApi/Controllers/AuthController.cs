@@ -1,11 +1,14 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
+using OtpNet;
+using QRCoder;
 using RMSWebApi.Data;
 using RMSWebApi.Models;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+
 
 namespace RMSWebApi.Controllers
 {
@@ -33,6 +36,13 @@ namespace RMSWebApi.Controllers
             return Convert.ToHexString(bytes);
         }
 
+        // Checks a 6-digit code against the user's secret
+        private bool CheckCode(string secret, string code)
+        {
+            var totp = new Totp(Base32Encoding.ToBytes(secret));
+            return totp.VerifyTotp(code, out _, new VerificationWindow(1, 1));
+        }
+
         [HttpPost]
         public IActionResult Login(LoginRequest request)
         {
@@ -45,6 +55,16 @@ namespace RMSWebApi.Controllers
 
             // 3. Check the account is active
             if (!user.IsActive) return Unauthorized("This account is deactivated.");
+
+            // 3b. MFA: if it is on, a correct code is needed
+            if (user.TwoFactorEnabled)
+            {
+                if (string.IsNullOrEmpty(request.Code))
+                    return Ok(new { mfaRequired = true });
+
+                if (!CheckCode(user.TwoFactorSecret!, request.Code))
+                    return Unauthorized("Wrong code.");
+            }
 
             // 4. Make the token (the wristband)
             var claims = new[]
@@ -111,6 +131,61 @@ namespace RMSWebApi.Controllers
             var email = User.FindFirst(ClaimTypes.Email)?.Value;
             var role = User.FindFirst(ClaimTypes.Role)?.Value;
             return Ok(new { userId, email, role });
+        }
+
+        // make a secret for the logged-in user (MFA is not on yet)
+        [Authorize]
+        [HttpPost]
+        public IActionResult SetupMfa()
+        {
+            int userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+            var user = _context.UsersR.Find(userId);
+            if (user == null) return NotFound();
+
+            if (user.TwoFactorEnabled)
+                return BadRequest("MFA is already on.");
+
+            var secret = Base32Encoding.ToString(KeyGeneration.GenerateRandomKey(20));
+            user.TwoFactorSecret = secret;
+            user.TwoFactorEnabled = false;
+            _context.SaveChanges();
+
+            var qrUri = $"otpauth://totp/RMS:{user.Email}?secret={secret}&issuer=RMS";
+            return Ok(new { secret, qrUri });
+        }
+
+        // turn MFA on, after proving the phone app works
+        [Authorize]
+        [HttpPost]
+        public IActionResult EnableMfa(MfaCodeRequest request)
+        {
+            int userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+            var user = _context.UsersR.Find(userId);
+            if (user == null || user.TwoFactorSecret == null) return BadRequest("Run SetupMfa first.");
+
+            if (!CheckCode(user.TwoFactorSecret, request.Code))
+                return BadRequest("Wrong code. Try again.");
+
+            user.TwoFactorEnabled = true;
+            _context.SaveChanges();
+            return Ok("MFA is now on.");
+        }
+
+        // Shows the QR code for the secret that is already saved 
+        [Authorize]
+        [HttpGet]
+        public IActionResult MfaQrCode()
+        {
+            int userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+            var user = _context.UsersR.Find(userId);
+            if (user == null || user.TwoFactorSecret == null) return BadRequest("Run SetupMfa first.");
+
+            var uri = $"otpauth://totp/RMS:{user.Email}?secret={user.TwoFactorSecret}&issuer=RMS";
+
+            var qrData = new QRCodeGenerator().CreateQrCode(uri, QRCodeGenerator.ECCLevel.Q);
+            var png = new PngByteQRCode(qrData).GetGraphic(10);
+
+            return File(png, "image/png");
         }
     }
 }
