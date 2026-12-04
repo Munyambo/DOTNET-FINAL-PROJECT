@@ -119,7 +119,7 @@ Rules:
 
 ## Run the backend tests
 
-`backend/RMSWebApi.Tests` has integration tests for the endpoints (Auth incl. MFA and rate limit, Branch, Category, MenuItem, Staff, Customer, Profile, CORS). They start the API in memory with an in-memory database, so **Docker and PostgreSQL are not needed**:
+`backend/RMSWebApi.Tests` has integration tests for the endpoints (Auth incl. MFA and rate limit, Branch, Category, MenuItem, Order, Staff, Customer, Profile, CORS). They start the API in memory with an in-memory database, so **Docker and PostgreSQL are not needed**:
 
 ```bash
 cd backend
