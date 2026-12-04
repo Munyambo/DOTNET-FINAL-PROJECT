@@ -133,9 +133,9 @@ public class AuthTests : IClassFixture<ApiFactory>
         Assert.True((await noCode.Content.ReadFromJsonAsync<ApiFactory.LoginResult>())!.MfaRequired);
 
         // 6. wrong code is refused, right code gives a token
-        var wrong = await anon.PostAsJsonAsync("/api/Auth/LoginMfa", new MfaLoginRequest { Email = email, Password = "secret123", Code = "000000" });
+        var wrong = await anon.PostAsJsonAsync("/api/Auth/Login", new LoginRequest { Email = email, Password = "secret123", Code = "000000" });
         Assert.Equal(HttpStatusCode.Unauthorized, wrong.StatusCode);
-        var good = await anon.PostAsJsonAsync("/api/Auth/LoginMfa", new MfaLoginRequest { Email = email, Password = "secret123", Code = Code() });
+        var good = await anon.PostAsJsonAsync("/api/Auth/Login", new LoginRequest { Email = email, Password = "secret123", Code = Code() });
         Assert.Equal(HttpStatusCode.OK, good.StatusCode);
         Assert.False(string.IsNullOrEmpty((await good.Content.ReadFromJsonAsync<ApiFactory.LoginResult>())!.Token));
 

@@ -43,32 +43,17 @@ namespace RMSWebApi.Controllers
             return totp.VerifyTotp(code, out _, new VerificationWindow(1, 1));
         }
 
-        //Login: only email and password. If the user turned MFA on, the answer is
-        //{ mfaRequired: true } and the login is finished with LoginMfa.
+        //Login
         [EnableRateLimiting("login")]
         [HttpPost]
         public IActionResult Login(LoginRequest request)
         {
-            return SignIn(request.Email, request.Password, null);
-        }
-
-        //Login, second step for users with MFA on: email, password and the 6-digit code
-        [EnableRateLimiting("login")]
-        [HttpPost]
-        public IActionResult LoginMfa(MfaLoginRequest request)
-        {
-            return SignIn(request.Email, request.Password, request.Code);
-        }
-
-        // The shared login steps. "code" is only used when the user has MFA on.
-        private IActionResult SignIn(string email, string password, string? code)
-        {
             // first find the user
-            var user = _context.UsersR.FirstOrDefault(u => u.Email == email);
+            var user = _context.UsersR.FirstOrDefault(u => u.Email == request.Email);
             if (user == null) return Unauthorized("Wrong email or password.");
 
             // second check the password
-            var check = _hasher.VerifyHashedPassword(user, user.PasswordHash, password);
+            var check = _hasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
             if (check == PasswordVerificationResult.Failed) return Unauthorized("Wrong email or password.");
 
             // third check the account is active
@@ -77,17 +62,17 @@ namespace RMSWebApi.Controllers
             // then the Multi-Factor-Authentication: if it is on, a correct code is needed
             if (user.TwoFactorEnabled)
             {
-                if (string.IsNullOrEmpty(code))
+                if (string.IsNullOrEmpty(request.Code))
                     return Ok(new { mfaRequired = true });
 
-                if (!CheckCode(user.TwoFactorSecret!, code))
+                if (!CheckCode(user.TwoFactorSecret!, request.Code))
                     return Unauthorized("Wrong code.");
             }
 
             // if Identity's hashing settings got stronger, store a fresh hash after a successful login
             if (check == PasswordVerificationResult.SuccessRehashNeeded)
             {
-                user.PasswordHash = _hasher.HashPassword(user, password);
+                user.PasswordHash = _hasher.HashPassword(user, request.Password);
                 _context.SaveChanges();
             }
 
