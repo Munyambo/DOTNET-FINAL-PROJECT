@@ -9,7 +9,7 @@ public class BranchTests : IClassFixture<ApiFactory>
     private readonly ApiFactory _factory;
     public BranchTests(ApiFactory factory) => _factory = factory;
 
-    private static Branch NewBranch(string name = "Kigali Central") =>
+    private static BranchRequest NewBranch(string name = "Kigali Central") =>
         new() { Name = name, Address = "KN 4 Ave", Phone = "0781111111" };
 
     [Fact]
@@ -49,10 +49,20 @@ public class BranchTests : IClassFixture<ApiFactory>
     public async Task Create_IgnoresIdSentByClient()
     {
         var admin = await _factory.AdminClientAsync();
-        var sent = NewBranch("Own Id");
-        sent.Id = Guid.NewGuid();
-        var branch = await (await admin.PostAsJsonAsync("/api/Branch/Create", sent)).Content.ReadFromJsonAsync<Branch>();
-        Assert.NotEqual(sent.Id, branch!.Id);
+        var sentId = Guid.NewGuid();
+        // A client that still sends an "id" must not be able to choose it
+        var body = new { id = sentId, name = "Own Id", address = "KN 4 Ave", phone = "0781111111" };
+        var branch = await (await admin.PostAsJsonAsync("/api/Branch/Create", body)).Content.ReadFromJsonAsync<Branch>();
+        Assert.NotEqual(sentId, branch!.Id);
+        Assert.NotEqual(Guid.Empty, branch.Id);
+    }
+
+    [Fact]
+    public async Task Create_WithoutName_ReturnsBadRequest()
+    {
+        var admin = await _factory.AdminClientAsync();
+        var res = await admin.PostAsJsonAsync("/api/Branch/Create", new { address = "KN 4 Ave" });
+        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
     }
 
     [Fact]
