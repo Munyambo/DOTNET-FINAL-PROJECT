@@ -19,9 +19,10 @@ namespace RMSWebApi.Controllers
         // CREATE
         [HttpPost]
         [Authorize(Roles = "Admin")]
-        public IActionResult Create(Category category)
+        public IActionResult Create(CategoryRequest request)
         {
-            category.Id = Guid.Empty; // the database/EF makes the Guid, ignore what the client sent
+            // The Id is not part of the request: EF generates the Guid when the category is saved
+            var category = new Category { Name = request.Name };
             _context.Categories.Add(category);
             _context.SaveChanges();
             return Ok(category);

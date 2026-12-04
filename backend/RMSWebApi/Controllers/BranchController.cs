@@ -19,9 +19,15 @@ namespace RMSWebApi.Controllers
         //CREATE
         [HttpPost]
         [Authorize(Roles = "Admin")]
-        public IActionResult Create(Branch branch)
+        public IActionResult Create(BranchRequest request)
         {
-            branch.Id = Guid.Empty;
+            // The Id is not part of the request: EF generates the Guid when the branch is saved
+            var branch = new Branch
+            {
+                Name = request.Name,
+                Address = request.Address,
+                Phone = request.Phone
+            };
             _context.Branches.Add(branch);
             _context.SaveChanges();
             return Ok(branch);

@@ -18,23 +18,31 @@ namespace RMSWebApi.Controllers
         }
 
         // Checks the parts of a menu item that the [Required] attributes cannot check
-        private string? Validate(MenuItem item)
+        private string? Validate(decimal price, Guid categoryId)
         {
-            if (item.Price < 0) return "Price cannot be negative.";
-            if (!_context.Categories.Any(c => c.Id == item.CategoryId)) return "This category does not exist.";
+            if (price < 0) return "Price cannot be negative.";
+            if (!_context.Categories.Any(c => c.Id == categoryId)) return "This category does not exist.";
             return null;
         }
 
         // CREATE
         [HttpPost]
         [Authorize(Roles = "Admin")]
-        public IActionResult Create(MenuItem item)
+        public IActionResult Create(MenuItemRequest request)
         {
-            var error = Validate(item);
+            var error = Validate(request.Price, request.CategoryId);
             if (error != null) return BadRequest(error);
 
-            item.Id = Guid.Empty; // EF makes the Guid, ignore what the client sent
-            item.Category = null; // only CategoryId counts, do not create a category from the body
+            // The Id is not part of the request: EF generates the Guid when the item is saved.
+            // Only CategoryId counts, so no category can be created from the body.
+            var item = new MenuItem
+            {
+                Name = request.Name,
+                Price = request.Price,
+                Description = request.Description,
+                IsAvailable = request.IsAvailable,
+                CategoryId = request.CategoryId
+            };
             _context.MenuItems.Add(item);
             _context.SaveChanges();
             return Ok(item);
@@ -81,7 +89,7 @@ namespace RMSWebApi.Controllers
             var existing = _context.MenuItems.Find(item.Id);
             if (existing == null) return NotFound();
 
-            var error = Validate(item);
+            var error = Validate(item.Price, item.CategoryId);
             if (error != null) return BadRequest(error);
 
             existing.Name = item.Name;
