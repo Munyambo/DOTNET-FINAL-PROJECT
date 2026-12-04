@@ -19,16 +19,16 @@ namespace RMSWebApi.Controllers
         }
 
         // Who is logged in? Read it from the token
-        private int GetUserId()
+        private Guid GetUserId()
         {
-            return int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+            return Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
         }
 
         // READ ONE
         [HttpGet]
         public IActionResult GetMine()
         {
-            int userId = GetUserId();
+            Guid userId = GetUserId();
 
             var customer = _context.Customers.FirstOrDefault(c => c.UserId == userId);
             if (customer == null) return NotFound("Profile not found.");
@@ -48,7 +48,7 @@ namespace RMSWebApi.Controllers
         [HttpPut]
         public IActionResult UpdateMine(ProfileRequest request)
         {
-            int userId = GetUserId();
+            Guid userId = GetUserId();
 
             var customer = _context.Customers.FirstOrDefault(c => c.UserId == userId);
             if (customer == null) return NotFound("Profile not found.");

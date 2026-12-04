@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using RMSWebApi.Data;
 using RMSWebApi.Models;
-using System.Text;
+using Microsoft.AspNetCore.Identity;
 
 namespace RMSWebApi.Controllers
 {
@@ -13,16 +13,12 @@ namespace RMSWebApi.Controllers
     public class StaffController : ControllerBase
     {
         private readonly ApiContext _context;
+        private readonly IPasswordHasher<UsersR> _hasher;
 
-        public StaffController(ApiContext context)
+        public StaffController(ApiContext context, IPasswordHasher<UsersR> hasher)
         {
             _context = context;
-        }
-
-        private string HashPassword(string password)
-        {
-            var bytes = System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(password));
-            return Convert.ToHexString(bytes);
+            _hasher = hasher;
         }
 
         // READ ALL
@@ -33,8 +29,8 @@ namespace RMSWebApi.Controllers
         }
 
         // READ ONE 
-        [HttpGet("{id:int}")]
-        public IActionResult Get(int id)
+        [HttpGet("{id:guid}")]
+        public IActionResult Get(Guid id)
         {
             var staff = _context.Staffs.Include(staff => staff.Branch).FirstOrDefault(staff => staff.Id == id);
             if (staff == null) return NotFound();
@@ -53,10 +49,10 @@ namespace RMSWebApi.Controllers
             var user = new UsersR
             {
                 Email = request.Email,
-                PasswordHash = HashPassword(request.Password),
                 Role = "Staff",
                 IsActive = true
             };
+            user.PasswordHash = _hasher.HashPassword(user, request.Password);
             _context.UsersR.Add(user);
             _context.SaveChanges(); 
 
@@ -86,8 +82,8 @@ namespace RMSWebApi.Controllers
         }
 
         // DELETE
-        [HttpDelete("{id:int}")]
-        public IActionResult Delete(int id)
+        [HttpDelete("{id:guid}")]
+        public IActionResult Delete(Guid id)
         {
             var staff = _context.Staffs.Find(id);
             if (staff == null) return NotFound();

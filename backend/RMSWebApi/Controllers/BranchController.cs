@@ -21,7 +21,7 @@ namespace RMSWebApi.Controllers
         [Authorize(Roles = "Admin")]
         public IActionResult Create(Branch branch)
         {
-            branch.Id = 0;
+            branch.Id = Guid.Empty;
             _context.Branches.Add(branch);
             _context.SaveChanges();
             return Ok(branch);
@@ -38,8 +38,8 @@ namespace RMSWebApi.Controllers
 
         //VIEW ONE
         
-        [HttpGet("{id:int}")]
-        public IActionResult Get(int id)
+        [HttpGet("{id:guid}")]
+        public IActionResult Get(Guid id)
         {
             var branch = _context.Branches.Find(id);
             if (branch == null)
@@ -61,8 +61,8 @@ namespace RMSWebApi.Controllers
 
         //DELETE
         [Authorize(Roles = "Admin")]
-        [HttpDelete("{id:int}")]
-        public IActionResult Delete(int id)
+        [HttpDelete("{id:guid}")]
+        public IActionResult Delete(Guid id)
         {
             var branch = _context.Branches.Find(id);
             if (branch == null)
