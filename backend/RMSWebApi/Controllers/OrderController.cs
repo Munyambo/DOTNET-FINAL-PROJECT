@@ -11,9 +11,6 @@ namespace RMSWebApi.Controllers
     [ApiController]
     public class OrderController : ControllerBase
     {
-        private static readonly string[] Statuses = { "Pending", "Preparing", "Ready", "Completed", "Cancelled" };
-        private static readonly string[] FinalStatuses = { "Completed", "Cancelled" };
-
         private readonly ApiContext _context;
 
         public OrderController(ApiContext context)
@@ -102,7 +99,7 @@ namespace RMSWebApi.Controllers
             {
                 CustomerId = customer.Id,
                 BranchId = request.BranchId,
-                Status = "Pending",
+                Status = OrderStatus.Pending,
                 OrderDate = DateTime.UtcNow
             };
             foreach (var line in request.Items)
@@ -184,15 +181,15 @@ namespace RMSWebApi.Controllers
         [HttpPut("{id:guid}")]
         public IActionResult UpdateStatus(Guid id, UpdateStatusRequest request)
         {
-            var status = Statuses.FirstOrDefault(s => s.Equals(request.Status?.Trim(), StringComparison.OrdinalIgnoreCase));
-            if (status == null) return BadRequest($"Status must be one of: {string.Join(", ", Statuses)}.");
+            var status = OrderStatus.All.FirstOrDefault(s => s.Equals(request.Status?.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (status == null) return BadRequest($"Status must be one of: {string.Join(", ", OrderStatus.All)}.");
 
             if (!TryGetBranchScope(out var branchId)) return Forbid();
 
             var order = _context.Orders.FirstOrDefault(o => o.Id == id && (branchId == null || o.BranchId == branchId));
             if (order == null) return NotFound();
 
-            if (FinalStatuses.Contains(order.Status))
+            if (OrderStatus.Final.Contains(order.Status))
                 return BadRequest($"This order is {order.Status} and can no longer be changed.");
 
             order.Status = status;
