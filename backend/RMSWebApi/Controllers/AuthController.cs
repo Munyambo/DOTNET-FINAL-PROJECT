@@ -8,6 +8,7 @@ using RMSWebApi.Models;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 
 
@@ -21,20 +22,18 @@ namespace RMSWebApi.Controllers
    
         private readonly ApiContext _context;
         private readonly IConfiguration _config;
+        private readonly IPasswordHasher<UsersR> _hasher;
 
-        public AuthController(ApiContext context, IConfiguration config)
+        public AuthController(ApiContext context, IConfiguration config, IPasswordHasher<UsersR> hasher)
         {
             // comes form the db
             _context = context;
 
             // comes from appsettings.json
             _config = config;
-        }
 
-        private string HashPassword(string password)
-        {
-            var bytes = System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(password));
-            return Convert.ToHexString(bytes);
+            // salted password hashing from ASP.NET Core Identity
+            _hasher = hasher;
         }
 
         // Checks a 6-digit code against the user's secret
@@ -54,7 +53,8 @@ namespace RMSWebApi.Controllers
             if (user == null) return Unauthorized("Wrong email or password.");
 
             // second check the password
-            if (user.PasswordHash != HashPassword(request.Password)) return Unauthorized("Wrong email or password.");
+            var check = _hasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
+            if (check == PasswordVerificationResult.Failed) return Unauthorized("Wrong email or password.");
 
             // third check the account is active
             if (!user.IsActive) return Unauthorized("This account is deactivated.");
@@ -67,6 +67,13 @@ namespace RMSWebApi.Controllers
 
                 if (!CheckCode(user.TwoFactorSecret!, request.Code))
                     return Unauthorized("Wrong code.");
+            }
+
+            // if Identity's hashing settings got stronger, store a fresh hash after a successful login
+            if (check == PasswordVerificationResult.SuccessRehashNeeded)
+            {
+                user.PasswordHash = _hasher.HashPassword(user, request.Password);
+                _context.SaveChanges();
             }
 
             // fourth make the token (the wristband)
@@ -111,10 +118,10 @@ namespace RMSWebApi.Controllers
             var user = new UsersR
             {
                 Email = request.Email,
-                PasswordHash = HashPassword(request.Password),
                 Role = "Customer",
                 IsActive = true
             };
+            user.PasswordHash = _hasher.HashPassword(user, request.Password);
             _context.UsersR.Add(user);
             _context.SaveChanges(); // now user.Id has a value
 
@@ -147,7 +154,7 @@ namespace RMSWebApi.Controllers
         [HttpPost]
         public IActionResult SetupMfa()
         {
-            int userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+            Guid userId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
             var user = _context.UsersR.Find(userId);
             if (user == null) return NotFound();
 
@@ -168,7 +175,7 @@ namespace RMSWebApi.Controllers
         [HttpPost]
         public IActionResult EnableMfa(MfaCodeRequest request)
         {
-            int userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+            Guid userId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
             var user = _context.UsersR.Find(userId);
             if (user == null || user.TwoFactorSecret == null) return BadRequest("Run SetupMfa first.");
 
@@ -185,7 +192,7 @@ namespace RMSWebApi.Controllers
         [HttpGet]
         public IActionResult MfaQrCode()
         {
-            int userId = int.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+            Guid userId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
             var user = _context.UsersR.Find(userId);
             if (user == null || user.TwoFactorSecret == null) return BadRequest("Run SetupMfa first.");
 

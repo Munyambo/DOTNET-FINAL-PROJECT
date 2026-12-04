@@ -1,3 +1,4 @@
 <Solution>
+  <Project Path="../RMSWebApi.Tests/RMSWebApi.Tests.csproj" />
   <Project Path="RMSWebApi.csproj" />
 </Solution>
