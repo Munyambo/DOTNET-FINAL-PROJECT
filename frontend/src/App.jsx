@@ -1,4 +1,5 @@
 import { Routes, Route } from "react-router-dom";
+import MfaSetup from "./pages/MfaSetup";
 import Navbar from "./components/Navbar";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
@@ -23,7 +24,9 @@ function App() {
         <Route path="/cart" element={<Cart />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/checkout" element={<Checkout />} />
-        <Route path="/orders/:id" element={<OrderDetails />} />        <Route path="/admin/branches" element={<Branches />} />
+        <Route path="/orders/:id" element={<OrderDetails />} />
+        <Route path="/admin/branches" element={<Branches />} />
+        <Route path="/security" element={<MfaSetup />} />      
       </Routes>
     </div>
   );
