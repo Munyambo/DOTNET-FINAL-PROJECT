@@ -1,24 +1,15 @@
-import { useState } from "react";
-
-// FAKE DATA for now.
-// TODO: later load the categories with getCategories() from categoryService
-const fakeCategories = [
-  { id: 1, name: "Drinks" },
-  { id: 2, name: "Main Dishes" },
-  { id: 3, name: "Desserts" },
-];
-
-// TODO: later load the items with getMenuItems() from menuItemService
-const fakeItems = [
-  { id: 1, name: "Orange Juice", price: 2000, description: "Fresh juice", isAvailable: true, categoryId: 1 },
-  { id: 2, name: "Grilled Chicken", price: 8500, description: "With chips", isAvailable: true, categoryId: 2 },
-  { id: 3, name: "Ice Cream", price: 3000, description: "Vanilla", isAvailable: false, categoryId: 3 },
-];
+import { useEffect, useState } from "react";
+import {
+  getMenuItems,
+  createMenuItem,
+  updateMenuItem,
+  deleteMenuItem,
+} from "../services/menuItemService";
+import { getCategories } from "../services/categoryService";
 
 function MenuItems() {
-  const [items, setItems] = useState(fakeItems);
-  const [categories] = useState(fakeCategories);
-  const [nextId, setNextId] = useState(4);
+  const [items, setItems] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [error, setError] = useState(null);
 
   // Form fields
@@ -28,6 +19,21 @@ function MenuItems() {
   const [description, setDescription] = useState("");
   const [isAvailable, setIsAvailable] = useState(true);
   const [categoryId, setCategoryId] = useState("");
+
+  // Get all items (also the unavailable ones) from the API
+  function loadItems() {
+    getMenuItems()
+      .then((data) => setItems(data))
+      .catch((err) => setError(err.message));
+  }
+
+  // Run once when the page opens: items and categories (for the dropdown)
+  useEffect(() => {
+    loadItems();
+    getCategories()
+      .then((data) => setCategories(data))
+      .catch((err) => setError(err.message));
+  }, []);
 
   // Empty the form
   function clearForm() {
@@ -40,7 +46,7 @@ function MenuItems() {
   }
 
   // Save = create a new item, or update the one being edited
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     setError(null);
     const item = {
@@ -48,17 +54,19 @@ function MenuItems() {
       price: Number(price),
       description,
       isAvailable,
-      categoryId: Number(categoryId),
+      categoryId, // a Guid text, so no Number() here
     };
-    if (editingId === null) {
-      // TODO: later call createMenuItem(item) then reload the list
-      setItems([...items, { id: nextId, ...item }]);
-      setNextId(nextId + 1);
-    } else {
-      // TODO: later call updateMenuItem({ id: editingId, ...item }) then reload the list
-      setItems(items.map((i) => (i.id === editingId ? { id: editingId, ...item } : i)));
+    try {
+      if (editingId === null) {
+        await createMenuItem(item);
+      } else {
+        await updateMenuItem({ id: editingId, ...item });
+      }
+      clearForm();
+      loadItems();
+    } catch (err) {
+      setError(err.message);
     }
-    clearForm();
   }
 
   // Edit = put the item values in the form
@@ -68,17 +76,22 @@ function MenuItems() {
     setPrice(String(i.price));
     setDescription(i.description || "");
     setIsAvailable(i.isAvailable);
-    setCategoryId(String(i.categoryId));
+    setCategoryId(i.categoryId);
   }
 
-  // Delete one item
-  function handleDelete(id) {
+  // Delete one item (the API refuses if it is in past orders)
+  async function handleDelete(id) {
     if (!window.confirm("Are you sure you want to delete this item?")) return;
-    // TODO: later call deleteMenuItem(id) then reload the list
-    setItems(items.filter((i) => i.id !== id));
+    setError(null);
+    try {
+      await deleteMenuItem(id);
+    } catch (err) {
+      setError(err.message);
+    }
+    loadItems();
   }
 
-  // Show the category NAME, not its number
+  // Show the category NAME, not its id
   function categoryName(id) {
     const found = categories.find((c) => c.id === id);
     return found ? found.name : "";

@@ -1,36 +1,45 @@
-import { useState } from "react";
-
-// FAKE DATA for now.
-// TODO: when Mushi's API is ready, delete this and use categoryService (getCategories, createCategory, updateCategory, deleteCategory)
-const fakeCategories = [
-  { id: 1, name: "Drinks" },
-  { id: 2, name: "Main Dishes" },
-  { id: 3, name: "Desserts" },
-];
+import { useEffect, useState } from "react";
+import {
+  getCategories,
+  createCategory,
+  updateCategory,
+  deleteCategory,
+} from "../services/categoryService";
 
 function Categories() {
-  const [categories, setCategories] = useState(fakeCategories);
-  const [nextId, setNextId] = useState(4);
+  const [categories, setCategories] = useState([]);
   const [error, setError] = useState(null);
   const [name, setName] = useState("");
   const [editingId, setEditingId] = useState(null);
 
+  // Get all categories from the API
+  function loadCategories() {
+    getCategories()
+      .then((data) => setCategories(data))
+      .catch((err) => setError(err.message));
+  }
+
+  // Run once when the page opens
+  useEffect(() => {
+    loadCategories();
+  }, []);
+
   // Save = create a new category, or update the one being edited
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     setError(null);
-    if (editingId === null) {
-      // TODO: later call createCategory({ name }) then reload the list
-      setCategories([...categories, { id: nextId, name }]);
-      setNextId(nextId + 1);
-    } else {
-      // TODO: later call updateCategory({ id: editingId, name }) then reload the list
-      setCategories(
-        categories.map((c) => (c.id === editingId ? { ...c, name } : c))
-      );
+    try {
+      if (editingId === null) {
+        await createCategory({ name });
+      } else {
+        await updateCategory({ id: editingId, name });
+      }
+      setName("");
+      setEditingId(null);
+      loadCategories();
+    } catch (err) {
+      setError(err.message);
     }
-    setName("");
-    setEditingId(null);
   }
 
   // Edit = put the category name in the form
@@ -45,11 +54,16 @@ function Categories() {
     setName("");
   }
 
-  // Delete one category
-  function handleDelete(id) {
+  // Delete one category (the API refuses if it still has menu items)
+  async function handleDelete(id) {
     if (!window.confirm("Are you sure you want to delete this category?")) return;
-    // TODO: later call deleteCategory(id) then reload the list
-    setCategories(categories.filter((c) => c.id !== id));
+    setError(null);
+    try {
+      await deleteCategory(id);
+    } catch (err) {
+      setError(err.message);
+    }
+    loadCategories();
   }
 
   return (
