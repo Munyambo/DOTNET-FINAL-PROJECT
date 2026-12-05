@@ -42,11 +42,12 @@ function Navbar() {
 )}
 
     {token && (
-      <div className="ms-auto text-white">
-        <span className="me-3">{name}</span>
-        <button className="btn btn-sm btn-light" onClick={handleLogout}>Logout</button>
-      </div>
-    )}
+  <div className="ms-auto text-white">
+    <span className="me-3">{name}</span>
+    <Link className="btn btn-sm btn-outline-light me-2" to="/security">Security</Link>
+    <button className="btn btn-sm btn-light" onClick={handleLogout}>Logout</button>
+  </div>
+)}
 
   </nav>
 );
