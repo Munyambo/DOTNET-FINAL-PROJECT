@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { getMyOrders } from "../services/orderService";
 
 // true = use the fake list below, false = use the real API
-const USE_FAKE_DATA = true;
+const USE_FAKE_DATA = false;
 
 const fakeOrders = [
   { id: 1, orderDate: "2026-11-28T12:30:00", branchName: "Kigali Main", status: "Preparing", totalAmount: 14000 },

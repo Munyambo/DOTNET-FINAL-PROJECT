@@ -3,20 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { getMyOrderById } from "../services/orderService";
 
 // true = use the fake order below, false = use the real API
-const USE_FAKE_DATA = true;
-
-const fakeOrder = {
-  id: 1,
-  orderDate: "2026-11-28T12:30:00",
-  branchName: "Kigali Main",
-  status: "Preparing",
-  specialInstructions: "No onions please",
-  totalAmount: 14000,
-  items: [
-    { menuItemName: "Beef Burger", quantity: 2, price: 6000 },
-    { menuItemName: "Fresh Juice", quantity: 1, price: 1500 },
-  ],
-};
+const USE_FAKE_DATA = false;
 
 // the steps of an order, in order
 const steps = ["Pending", "Preparing", "Ready", "Completed"];
@@ -73,6 +60,7 @@ function OrderDetails() {
             <th>Quantity</th>
             <th>Price</th>
             <th>Subtotal</th>
+            <th>Note</th>
           </tr>
         </thead>
         <tbody>
@@ -80,15 +68,15 @@ function OrderDetails() {
             <tr key={index}>
               <td>{i.menuItemName}</td>
               <td>{i.quantity}</td>
-              <td>{i.price}</td>
-              <td>{i.price * i.quantity}</td>
+              <td>{i.unitPrice}</td>
+              <td>{i.unitPrice * i.quantity}</td>
+              <td>{i.specialInstructions}</td>
             </tr>
           ))}
         </tbody>
       </table>
 
       <h4>Total: {order.totalAmount}</h4>
-      {order.specialInstructions && <p>Instructions: {order.specialInstructions}</p>}
 
       <Link to="/orders" className="btn btn-secondary">Back to My Orders</Link>
     </div>
