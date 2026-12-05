@@ -38,8 +38,8 @@ namespace RMSWebApi.Controllers
         }
 
         // READ ONE
-        [HttpGet("{id:int}")]
-        public IActionResult Get(int id)
+        [HttpGet("{id:guid}")]
+        public IActionResult Get(Guid id)
         {
             var customer = _context.Customers.Find(id);
             if (customer == null) return NotFound();
@@ -56,8 +56,8 @@ namespace RMSWebApi.Controllers
         }
 
         // ACTIVATE / DEACTIVATE TOGGLE
-        [HttpPut("{id:int}")]
-        public IActionResult ToggleActive(int id)
+        [HttpPut("{id:guid}")]
+        public IActionResult ToggleActive(Guid id)
         {
             var customer = _context.Customers.Find(id);
             if (customer == null) return NotFound();
