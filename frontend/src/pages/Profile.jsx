@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { getMyProfile, updateMyProfile } from "../services/profileService";
 
 // true = use the fake profile below, false = use the real API
-const USE_FAKE_DATA = true;
+const USE_FAKE_DATA = false;
 
 const fakeProfile = {
   fullName: "Moses Test",
@@ -44,8 +44,11 @@ function Profile() {
 
     try {
       if (!USE_FAKE_DATA) {
-        await updateMyProfile(form);
-      }
+          await updateMyProfile({
+            fullName: form.fullName,
+            phone: form.phone,
+            address: form.address,
+          });      }
       localStorage.setItem("name", form.fullName); // keeps the Navbar name up to date
       setMessage("Profile updated successfully");
     } catch (err) {
