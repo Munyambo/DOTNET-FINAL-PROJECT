@@ -59,7 +59,7 @@ function Staff() {
           phone,
           position,
           isManager,
-          branchId: Number(branchId),
+          branchId,
           email,
           password,
         });
@@ -71,7 +71,7 @@ function Staff() {
           phone,
           position,
           isManager,
-          branchId: Number(branchId),
+          branchId,
           userId: editing.userId,
         });
       }
