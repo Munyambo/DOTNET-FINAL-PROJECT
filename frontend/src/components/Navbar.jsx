@@ -50,6 +50,7 @@ function Navbar() {
           }
         >
           <NavLink to="/" end onClick={close} className={linkClass}>Home</NavLink>
+          <NavLink to="/menu" onClick={close} className={linkClass}>Menu</NavLink>
 
           {!token && (
             <>
@@ -61,7 +62,7 @@ function Navbar() {
           {/* only registered customers see this */}
           {role === "Customer" && (
             <>
-              <NavLink to="/menu" onClick={close} className={linkClass}>Menu</NavLink>
+              
               <NavLink to="/orders" onClick={close} className={linkClass}>Orders</NavLink>
               <NavLink to="/cart" onClick={close} className={linkClass}>Cart</NavLink>
               <NavLink to="/profile" onClick={close} className={linkClass}>Profile</NavLink>
