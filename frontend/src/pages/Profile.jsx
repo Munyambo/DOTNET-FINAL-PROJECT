@@ -1,16 +1,6 @@
 import { useEffect, useState } from "react";
 import { getMyProfile, updateMyProfile } from "../services/profileService";
 
-// true = use the fake profile below, false = use the real API
-const USE_FAKE_DATA = false;
-
-const fakeProfile = {
-  fullName: "Moses Test",
-  email: "moses@test.com",
-  phone: "0788000000",
-  address: "Kigali",
-};
-
 function Profile() {
   const [form, setForm] = useState({
     fullName: "",
@@ -23,13 +13,16 @@ function Profile() {
 
   // Run once when the page opens: load my profile
   useEffect(() => {
-    if (USE_FAKE_DATA) {
-      setForm(fakeProfile);
-    } else {
-      getMyProfile()
-        .then((data) => setForm(data))
-        .catch((err) => setError(err.message));
-    }
+    getMyProfile()
+.then((data) =>
+  setForm({
+    fullName: data.fullName ?? "",
+    email: data.email ?? "",
+    phone: data.phone ?? "",
+    address: data.address ?? "",
+  })
+) .catch((err) => setError(err.message));
+    
   }, []);
 
   // one function updates whichever field the user is typing in
@@ -37,18 +30,17 @@ function Profile() {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = async (e) => {
+    const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
     setMessage("");
 
     try {
-      if (!USE_FAKE_DATA) {
-          await updateMyProfile({
-            fullName: form.fullName,
-            phone: form.phone,
-            address: form.address,
-          });      }
+      await updateMyProfile({
+        fullName: form.fullName,
+        phone: form.phone,
+        address: form.address,
+      });
       localStorage.setItem("name", form.fullName); // keeps the Navbar name up to date
       setMessage("Profile updated successfully");
     } catch (err) {
