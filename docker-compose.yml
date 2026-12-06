@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:16
+    container_name: rms-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: RestaurantDB
+      POSTGRES_USER: rms_user
+      POSTGRES_PASSWORD: rms_password
+    ports:
+      - "5434:5432"
+    volumes:
+      - rms_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rms_user -d RestaurantDB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  rms_pgdata:
