@@ -70,3 +70,7 @@
   -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 55%);
   mask-image: linear-gradient(to right, transparent 0%, #000 55%);
 }
+.rms-form .form-select:focus {
+  border-color: var(--rms-primary);
+  box-shadow: 0 0 0 0.2rem rgba(232, 89, 12, 0.2);
+}
