@@ -4,10 +4,10 @@ namespace RMSWebApi.Models
 {
     public class Customer
     {
-        public int Id { get; set; }
+        public Guid Id { get; set; }
         [Required] public string FullName { get; set; } = "";
         public string? Phone { get; set; }
         public string? Address { get; set; }
-        public int? UserId { get; set; }
+        public Guid? UserId { get; set; }
     }
 }
