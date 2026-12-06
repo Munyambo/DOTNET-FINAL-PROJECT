@@ -19,9 +19,15 @@ namespace RMSWebApi.Controllers
         //CREATE
         [HttpPost]
         [Authorize(Roles = "Admin")]
-        public IActionResult Create(Branch branch)
+        public IActionResult Create(BranchRequest request)
         {
-            branch.Id = 0;
+            // The Id is not part of the request: EF generates the Guid when the branch is saved
+            var branch = new Branch
+            {
+                Name = request.Name,
+                Address = request.Address,
+                Phone = request.Phone
+            };
             _context.Branches.Add(branch);
             _context.SaveChanges();
             return Ok(branch);
@@ -38,8 +44,8 @@ namespace RMSWebApi.Controllers
 
         //VIEW ONE
         
-        [HttpGet("{id:int}")]
-        public IActionResult Get(int id)
+        [HttpGet("{id:guid}")]
+        public IActionResult Get(Guid id)
         {
             var branch = _context.Branches.Find(id);
             if (branch == null)
@@ -61,8 +67,8 @@ namespace RMSWebApi.Controllers
 
         //DELETE
         [Authorize(Roles = "Admin")]
-        [HttpDelete("{id:int}")]
-        public IActionResult Delete(int id)
+        [HttpDelete("{id:guid}")]
+        public IActionResult Delete(Guid id)
         {
             var branch = _context.Branches.Find(id);
             if (branch == null)
