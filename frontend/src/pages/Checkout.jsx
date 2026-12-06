@@ -5,7 +5,7 @@ import { getCart, clearCart, getTotal } from "../services/cartService";
 import { checkout } from "../services/orderService";
 
 // true = use the fake branches and skip the API, false = use the real API
-const USE_FAKE_DATA = true;
+const USE_FAKE_DATA = false;
 
 const fakeBranches = [
   { id: 1, name: "Kigali Main" },
@@ -37,10 +37,13 @@ function Checkout() {
 
     // send only ids and quantities, never prices
     const order = {
-      branchId: Number(branchId),
-      specialInstructions: instructions,
-      items: cart.map((c) => ({ menuItemId: c.id, quantity: c.quantity })),
-    };
+        branchId: branchId,
+        items: cart.map((c) => ({
+          menuItemId: c.id,
+          quantity: c.quantity,
+          specialInstructions: instructions,
+  })),
+};
 
     try {
       if (!USE_FAKE_DATA) {
