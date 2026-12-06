@@ -1,6 +1,72 @@
+/* Our own design tokens. Custom classes start with "rms-" */
 :root {
   --rms-primary: #e8590c;
   --rms-primary-dark: #c84a08;
   --rms-ink: #1f2937;
   --rms-surface: #f8f9fa;
+}
+.rms-btn {
+  display: inline-block;
+  background-color: var(--rms-primary);
+  color: #fff;
+  border: 0;
+  border-radius: 0.5rem;
+  padding: 0.6rem 1.4rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.2s, transform 0.2s;
+}
+.rms-btn:hover {
+  background-color: var(--rms-primary-dark);
+  color: #fff;
+  transform: translateY(-1px);
+}
+
+/* outline version, for dark backgrounds */
+.rms-btn-outline {
+  display: inline-block;
+  background: transparent;
+  color: #fff;
+  border: 2px solid #fff;
+  border-radius: 0.5rem;
+  padding: 0.5rem 1.4rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+.rms-btn-outline:hover {
+  background: #fff;
+  color: var(--rms-ink);
+}
+
+/* ---------- Section titles with an orange underline ---------- */
+.rms-title {
+  text-align: center;
+  font-size: 1.9rem;
+  font-weight: 700;
+  color: var(--rms-ink);
+  margin-bottom: 2.5rem;
+}
+.rms-title::after {
+  content: "";
+  display: block;
+  width: 60px;
+  height: 4px;
+  margin: 0.6rem auto 0;
+  background: var(--rms-primary);
+  border-radius: 2px;
+}
+
+/* ---------- Forms: orange focus, only inside .rms-form ---------- */
+.rms-form .form-control:focus {
+  border-color: var(--rms-primary);
+  box-shadow: 0 0 0 0.2rem rgba(232, 89, 12, 0.2);
+}
+
+/* ---------- Picture that fades away on its left edge ---------- */
+.rms-fade-left {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 55%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 55%);
 }
