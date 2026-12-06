@@ -27,7 +27,7 @@ function Navbar() {
 
   return (
     <nav className="tw:bg-[var(--rms-ink)] tw:shadow-md">
-      <div className="tw:mx-auto tw:flex tw:max-w-6xl tw:flex-wrap tw:items-center tw:justify-between tw:px-4 tw:py-3">
+      <div className="tw:mx-auto tw:flex tw:max-w-7xl tw:flex-wrap tw:items-center tw:justify-between tw:px-4 tw:py-3">
         {/* brand */}
         <Link to="/" onClick={close} className="tw:text-xl tw:font-bold tw:text-white tw:no-underline">
           <span className="tw:text-[var(--rms-primary)]">RMS</span> Restaurant
@@ -37,7 +37,7 @@ function Navbar() {
         <button
           onClick={() => setOpen(!open)}
           aria-label="Toggle menu"
-          className="tw:cursor-pointer tw:rounded-md tw:border-0 tw:bg-slate-700 tw:px-3 tw:py-1 tw:text-white tw:md:hidden"
+          className="tw:cursor-pointer tw:rounded-md tw:border-0 tw:bg-slate-700 tw:px-3 tw:py-1 tw:text-white tw:xl:hidden"
         >
           ☰
         </button>
@@ -46,7 +46,7 @@ function Navbar() {
         <div
           className={
             (open ? "tw:flex" : "tw:hidden") +
-            " tw:w-full tw:flex-col tw:gap-1 tw:pt-3 tw:md:flex tw:md:w-auto tw:md:flex-row tw:md:items-center tw:md:pt-0"
+            " tw:w-full tw:flex-col tw:gap-1 tw:pt-3 tw:xl:flex tw:xl:w-auto tw:xl:flex-row tw:xl:items-center tw:xl:pt-0"
           }
         >
           <NavLink to="/" end onClick={close} className={linkClass}>Home</NavLink>
@@ -68,14 +68,29 @@ function Navbar() {
             </>
           )}
 
+                    {/* the admin sees every management page */}
           {role === "Admin" && (
             <>
               <NavLink to="/admin/branches" onClick={close} className={linkClass}>Branches</NavLink>
+              <NavLink to="/admin/staff" onClick={close} className={linkClass}>Staff</NavLink>
+              <NavLink to="/admin/customers" onClick={close} className={linkClass}>Customers</NavLink>
+              <NavLink to="/admin/categories" onClick={close} className={linkClass}>Categories</NavLink>
+              <NavLink to="/admin/menu-items" onClick={close} className={linkClass}>Menu Items</NavLink>
+              <NavLink to="/staff/orders" onClick={close} className={linkClass}>Orders</NavLink>
+              <NavLink to="/admin/dashboard" onClick={close} className={linkClass}>Dashboard</NavLink>
+              <NavLink to="/admin/reports" onClick={close} className={linkClass}>Reports</NavLink>
+            </>
+          )}
+
+          {/* the staff sees only the orders of their branch */}
+          {role === "Staff" && (
+            <>
+              <NavLink to="/staff/orders" onClick={close} className={linkClass}>Orders</NavLink>
             </>
           )}
 
           {token && (
-            <div className="tw:mt-2 tw:flex tw:items-center tw:gap-2 tw:md:ml-4 tw:md:mt-0">
+            <div className="tw:mt-2 tw:flex tw:items-center tw:gap-2 tw:xl:ml-4 tw:xl:mt-0">
               <span className="tw:text-sm tw:text-slate-300">{name}</span>
               <Link
                 to="/security"
