@@ -1,51 +1,52 @@
-import { useState } from "react";
-
-// FAKE DATA for now.
-// TODO: later load these 3 lists with getReports(from, to) from reportService
-const fakeSalesPerBranch = [
-  { branchName: "Kigali Main", orders: 18, totalSales: 142000 },
-  { branchName: "Musanze Branch", orders: 6, totalSales: 43000 },
-];
-
-const fakeTopItems = [
-  { name: "Grilled Chicken", quantity: 30 },
-  { name: "Orange Juice", quantity: 26 },
-  { name: "Ice Cream", quantity: 19 },
-  { name: "Coffee", quantity: 15 },
-  { name: "Burger", quantity: 11 },
-];
-
-const fakeOrdersByStatus = [
-  { status: "Pending", count: 5 },
-  { status: "Confirmed", count: 4 },
-  { status: "Preparing", count: 3 },
-  { status: "Ready", count: 2 },
-  { status: "Completed", count: 9 },
-  { status: "Cancelled", count: 1 },
-];
+import { useEffect, useState } from "react";
+import {
+  getSalesPerBranch,
+  getTopItems,
+  getOrdersByStatus,
+} from "../services/reportService";
 
 function Reports() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [shown, setShown] = useState(""); // the period text shown above the tables
+  const [sales, setSales] = useState([]);
+  const [topItems, setTopItems] = useState([]);
+  const [statuses, setStatuses] = useState([]);
+  const [error, setError] = useState(null);
+
+  // Get the 3 reports for the chosen dates (empty dates = everything)
+  async function loadReports(fromDate, toDate) {
+    setError(null);
+    try {
+      setSales(await getSalesPerBranch(fromDate, toDate));
+      setTopItems(await getTopItems(fromDate, toDate));
+      setStatuses(await getOrdersByStatus(fromDate, toDate));
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  // Run once when the page opens
+  useEffect(() => {
+    loadReports("", "");
+  }, []);
 
   // Show report button
   function handleShow(e) {
     e.preventDefault();
-    // TODO: later send the dates to the API and fill the 3 lists with the answer
-    setShown(from || to ? "Period: " + (from || "start") + " to " + (to || "today") : "");
+    loadReports(from, to);
   }
 
   // Clear button
   function handleClear() {
     setFrom("");
     setTo("");
-    setShown("");
+    loadReports("", "");
   }
 
   return (
     <div className="container py-4">
       <h1>Reports</h1>
+      {error && <div className="alert alert-danger">{error}</div>}
 
       <form onSubmit={handleShow} className="row g-2 mb-3">
         <div className="col-md-3">
@@ -76,23 +77,21 @@ function Reports() {
         </div>
       </form>
 
-      {shown && <div className="alert alert-info">{shown}</div>}
-
       <h4 className="mt-4">Sales per branch</h4>
       <table className="table">
         <thead>
           <tr>
             <th>Branch</th>
             <th>Orders</th>
-            <th>Total sales</th>
+            <th>Sales</th>
           </tr>
         </thead>
         <tbody>
-          {fakeSalesPerBranch.map((b) => (
-            <tr key={b.branchName}>
+          {sales.map((b) => (
+            <tr key={b.branchId}>
               <td>{b.branchName}</td>
               <td>{b.orders}</td>
-              <td>{b.totalSales}</td>
+              <td>{b.sales}</td>
             </tr>
           ))}
         </tbody>
@@ -103,14 +102,16 @@ function Reports() {
         <thead>
           <tr>
             <th>Item</th>
-            <th>Quantity</th>
+            <th>Quantity sold</th>
+            <th>Revenue</th>
           </tr>
         </thead>
         <tbody>
-          {fakeTopItems.map((i) => (
-            <tr key={i.name}>
-              <td>{i.name}</td>
-              <td>{i.quantity}</td>
+          {topItems.map((i) => (
+            <tr key={i.menuItemId}>
+              <td>{i.menuItemName}</td>
+              <td>{i.quantitySold}</td>
+              <td>{i.revenue}</td>
             </tr>
           ))}
         </tbody>
@@ -125,7 +126,7 @@ function Reports() {
           </tr>
         </thead>
         <tbody>
-          {fakeOrdersByStatus.map((s) => (
+          {statuses.map((s) => (
             <tr key={s.status}>
               <td>{s.status}</td>
               <td>{s.count}</td>
