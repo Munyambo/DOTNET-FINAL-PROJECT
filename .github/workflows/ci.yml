@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main, Developer-WA-branch]
+  push:
+    branches: [main, Developer-WA-branch]
+
+# The workflow only needs to read the code
+permissions:
+  contents: read
+
+# A new push to the same branch or PR cancels the older run
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (build and test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      # The tests use an in-memory database, so no PostgreSQL is needed
+      - name: Build and test
+        run: dotnet test backend/RMSWebApi.Tests/RMSWebApi.Tests.csproj --configuration Release
+
+  frontend:
+    name: Frontend (lint and build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      # Runs even when lint fails, so one run shows both kinds of problem
+      - name: Build
+        if: ${{ !cancelled() }}
+        run: npm run build
