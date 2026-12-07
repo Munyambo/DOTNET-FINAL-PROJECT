@@ -36,11 +36,18 @@ namespace RMSWebApi.Controllers
             _hasher = hasher;
         }
 
-        // Checks a 6-digit code against the user's secret
-        private bool CheckCode(string secret, string code)
+        // Checks a 6-digit code against the user's secret and marks it as used.
+        // The caller must call SaveChanges() when this returns true.
+        private bool UseCode(UsersR user, string code)
         {
-            var totp = new Totp(Base32Encoding.ToBytes(secret));
-            return totp.VerifyTotp(code, out _, new VerificationWindow(1, 1));
+            var totp = new Totp(Base32Encoding.ToBytes(user.TwoFactorSecret!));
+            if (!totp.VerifyTotp(code, out long step, new VerificationWindow(1, 1))) return false;
+
+            // this code (or a newer one) was already used
+            if (user.LastUsedTotpStep != null && step <= user.LastUsedTotpStep) return false;
+
+            user.LastUsedTotpStep = step;
+            return true;
         }
 
         //Login
@@ -65,8 +72,9 @@ namespace RMSWebApi.Controllers
                 if (string.IsNullOrEmpty(request.Code))
                     return Ok(new { mfaRequired = true });
 
-                if (!CheckCode(user.TwoFactorSecret!, request.Code))
+                if (!UseCode(user, request.Code))
                     return Unauthorized("Wrong code.");
+                _context.SaveChanges();
             }
 
             // if Identity's hashing settings got stronger, store a fresh hash after a successful login
@@ -146,7 +154,8 @@ namespace RMSWebApi.Controllers
             var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             var email = User.FindFirst(ClaimTypes.Email)?.Value;
             var role = User.FindFirst(ClaimTypes.Role)?.Value;
-            return Ok(new { userId, email, role });
+            var mfaEnabled = Guid.TryParse(userId, out var id) && _context.UsersR.Any(u => u.Id == id && u.TwoFactorEnabled);
+            return Ok(new { userId, email, role, mfaEnabled });
         }
 
         // make a secret for the logged-in user (MFA is not on yet)
@@ -179,12 +188,48 @@ namespace RMSWebApi.Controllers
             var user = _context.UsersR.Find(userId);
             if (user == null || user.TwoFactorSecret == null) return BadRequest("Run SetupMfa first.");
 
-            if (!CheckCode(user.TwoFactorSecret, request.Code))
+            if (!UseCode(user, request.Code))
                 return BadRequest("Wrong code. Try again.");
 
             user.TwoFactorEnabled = true;
             _context.SaveChanges();
             return Ok("MFA is now on.");
+        }
+
+        // turn your own MFA off
+        [Authorize]
+        [EnableRateLimiting("login")]
+        [HttpPost]
+        public IActionResult DisableMfa(DisableMfaRequest request)
+        {
+            Guid userId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+            var user = _context.UsersR.Find(userId);
+            if (user == null) return NotFound();
+            if (!user.TwoFactorEnabled) return BadRequest("MFA is not on.");
+
+            var passwordOk = _hasher.VerifyHashedPassword(user, user.PasswordHash, request.Password) != PasswordVerificationResult.Failed;
+            if (!passwordOk || !UseCode(user, request.Code))
+                return BadRequest("Wrong password or code.");
+
+            user.TurnOffMfa();
+            _context.SaveChanges();
+            return Ok("MFA is now off.");
+        }
+
+        // an Admin turns off MFA for a customer or staff member who lost their phone
+        [Authorize(Roles = "Admin")]
+        [HttpPut("{userId:guid}")]
+        public IActionResult ResetMfa(Guid userId)
+        {
+            var user = _context.UsersR.Find(userId);
+            if (user == null) return NotFound("This user has no login.");
+
+            // admin accounts are only reset from the command line (reset-mfa)
+            if (user.Role == "Admin") return BadRequest("An admin's MFA cannot be reset here.");
+
+            user.TurnOffMfa();
+            _context.SaveChanges();
+            return Ok($"MFA is now off for {user.Email}.");
         }
 
         // Shows the QR code for the secret that is already saved 
@@ -195,6 +240,9 @@ namespace RMSWebApi.Controllers
             Guid userId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
             var user = _context.UsersR.Find(userId);
             if (user == null || user.TwoFactorSecret == null) return BadRequest("Run SetupMfa first.");
+
+            // once MFA is on, the secret must not be shown again
+            if (user.TwoFactorEnabled) return BadRequest("MFA is already on.");
 
             var uri = $"otpauth://totp/RMS:{user.Email}?secret={user.TwoFactorSecret}&issuer=RMS";
 

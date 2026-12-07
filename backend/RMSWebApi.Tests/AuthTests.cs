@@ -122,27 +122,94 @@ public class AuthTests : IClassFixture<ApiFactory>
         var ok = await client.PostAsJsonAsync("/api/Auth/EnableMfa", new MfaCodeRequest { Code = Code() });
         Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
 
-        // 4. the QR code image is available
+        // 4. the QR code is not shown again once MFA is on
         var qr = await client.GetAsync("/api/Auth/MfaQrCode");
-        Assert.Equal(HttpStatusCode.OK, qr.StatusCode);
-        Assert.Equal("image/png", qr.Content.Headers.ContentType!.MediaType);
+        Assert.Equal(HttpStatusCode.BadRequest, qr.StatusCode);
 
         // 5. login without a code asks for one
         var anon = _factory.CreateClient();
         var noCode = await anon.PostAsJsonAsync("/api/Auth/Login", new LoginRequest { Email = email, Password = "secret123" });
         Assert.True((await noCode.Content.ReadFromJsonAsync<ApiFactory.LoginResult>())!.MfaRequired);
 
+        // (the code used to enable MFA is spent, so log in with the next one)
+        string NextCode() => new Totp(Base32Encoding.ToBytes(secret)).ComputeTotp(DateTime.UtcNow.AddSeconds(30));
+
         // 6. wrong code is refused, right code gives a token
         var wrong = await anon.PostAsJsonAsync("/api/Auth/Login", new LoginRequest { Email = email, Password = "secret123", Code = "000000" });
         Assert.Equal(HttpStatusCode.Unauthorized, wrong.StatusCode);
-        var good = await anon.PostAsJsonAsync("/api/Auth/Login", new LoginRequest { Email = email, Password = "secret123", Code = Code() });
+        var used = NextCode();
+        var good = await anon.PostAsJsonAsync("/api/Auth/Login", new LoginRequest { Email = email, Password = "secret123", Code = used });
         Assert.Equal(HttpStatusCode.OK, good.StatusCode);
         Assert.False(string.IsNullOrEmpty((await good.Content.ReadFromJsonAsync<ApiFactory.LoginResult>())!.Token));
+
+        // the same code does not work a second time
+        var reused = await anon.PostAsJsonAsync("/api/Auth/Login", new LoginRequest { Email = email, Password = "secret123", Code = used });
+        Assert.Equal(HttpStatusCode.Unauthorized, reused.StatusCode);
 
         // 7. setting it up again while on is refused
         var again = await client.PostAsync("/api/Auth/SetupMfa", null);
         Assert.Equal(HttpStatusCode.BadRequest, again.StatusCode);
     }
 
+    // registers a customer, turns MFA on and returns their client and secret
+    private async Task<(HttpClient Client, string Secret)> MfaCustomerAsync(string email)
+    {
+        var client = await _factory.CustomerClientAsync(email);
+
+        // before it is on, the QR code image is available
+        var secret = (await (await client.PostAsync("/api/Auth/SetupMfa", null)).Content.ReadFromJsonAsync<SetupResult>())!.Secret;
+        var qr = await client.GetAsync("/api/Auth/MfaQrCode");
+        Assert.Equal("image/png", qr.Content.Headers.ContentType!.MediaType);
+
+        var code = new Totp(Base32Encoding.ToBytes(secret)).ComputeTotp();
+        (await client.PostAsJsonAsync("/api/Auth/EnableMfa", new MfaCodeRequest { Code = code })).EnsureSuccessStatusCode();
+        return (client, secret);
+    }
+
+    private async Task<ApiFactory.LoginResult> PasswordLoginAsync(string email)
+    {
+        var res = await _factory.CreateClient().PostAsJsonAsync("/api/Auth/Login", new LoginRequest { Email = email, Password = "secret123" });
+        return (await res.Content.ReadFromJsonAsync<ApiFactory.LoginResult>())!;
+    }
+
+    [Fact]
+    public async Task DisableMfa_NeedsPasswordAndCode()
+    {
+        var email = "mfa-off@test.com";
+        var (client, secret) = await MfaCustomerAsync(email);
+        var next = new Totp(Base32Encoding.ToBytes(secret)).ComputeTotp(DateTime.UtcNow.AddSeconds(30));
+        Assert.Contains("\"mfaEnabled\":true", await client.GetStringAsync("/api/Auth/Me"));
+
+        var wrong = await client.PostAsJsonAsync("/api/Auth/DisableMfa", new DisableMfaRequest { Password = "nope-nope", Code = next });
+        Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+
+        var ok = await client.PostAsJsonAsync("/api/Auth/DisableMfa", new DisableMfaRequest { Password = "secret123", Code = next });
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        Assert.False((await PasswordLoginAsync(email)).MfaRequired);
+    }
+
+    [Fact]
+    public async Task ResetMfa_ByAdmin_TurnsItOff()
+    {
+        var email = "mfa-reset@test.com";
+        var (client, _) = await MfaCustomerAsync(email);
+        var userId = (await client.GetFromJsonAsync<MeResult>("/api/Auth/Me"))!.UserId;
+
+        // a customer cannot reset anyone
+        var forbidden = await client.PutAsync($"/api/Auth/ResetMfa/{userId}", null);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+
+        var admin = await _factory.AdminClientAsync();
+        var ok = await admin.PutAsync($"/api/Auth/ResetMfa/{userId}", null);
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        Assert.False((await PasswordLoginAsync(email)).MfaRequired);
+
+        // an admin account is not reset this way
+        var adminId = (await admin.GetFromJsonAsync<MeResult>("/api/Auth/Me"))!.UserId;
+        var refused = await admin.PutAsync($"/api/Auth/ResetMfa/{adminId}", null);
+        Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+    }
+
+    private record MeResult(Guid UserId);
     private record SetupResult(string Secret, string QrUri);
 }

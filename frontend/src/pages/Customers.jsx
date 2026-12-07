@@ -4,11 +4,13 @@ import {
   updateCustomer,
   toggleCustomerActive,
 } from "../services/customerService";
+import { resetMfa } from "../services/authService";
 
 function Customers() {
   const [customers, setCustomers] = useState([]);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
+  const [message, setMessage] = useState("");
 
   // Edit form
   const [editing, setEditing] = useState(null); // the customer being edited, or null
@@ -85,10 +87,23 @@ function Customers() {
     loadCustomers(search);
   }
 
+  // Turn off MFA for a customer who lost their phone
+  async function handleResetMfa(c) {
+    if (!window.confirm(`Turn off MFA for ${c.fullName}?`)) return;
+    setError(null);
+    setMessage("");
+    try {
+      setMessage(await resetMfa(c.userId));
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   return (
     <div className="container py-4">
       <h1>Customers</h1>
       {error && <div className="alert alert-danger">{error}</div>}
+      {message && <div className="alert alert-success">{message}</div>}
 
       <form onSubmit={handleSearch} className="row g-2 mb-4">
         <div className="col-md-5">
@@ -180,6 +195,12 @@ function Customers() {
                   onClick={() => handleToggle(c.id)}
                 >
                   {c.isActive ? "Deactivate" : "Activate"}
+                </button>
+                <button
+                  className="btn btn-warning btn-sm ms-1"
+                  onClick={() => handleResetMfa(c)}
+                >
+                  Reset MFA
                 </button>
               </td>
             </tr>
