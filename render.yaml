@@ -1,0 +1,35 @@
+# Render Blueprint: describes everything Render has to create
+databases:
+  - name: rms-db
+    plan: free
+    region: frankfurt
+    databaseName: restaurantdb
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: rms-app
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    # Deploy a new commit on main only after the GitHub checks pass
+    autoDeployTrigger: checksPass
+    healthCheckPath: /api/Branch/GetAll
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: rms-db
+          property: connectionString
+      # Render generates a secret key, so the one in appsettings.json is not used
+      - key: Jwt__Key
+        generateValue: true
+      - key: Database__MigrateOnStartup
+        value: "true"
+      # Header that holds the visitor's real IP (used by the login rate limit)
+      - key: ClientIpHeader
+        value: CF-Connecting-IP
