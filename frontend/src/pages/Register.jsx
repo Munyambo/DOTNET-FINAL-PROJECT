@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import interiorImg from "../assets/restaurant_interior.png";
 import { register } from "../services/authService";
+import PasswordInput from "../components/PasswordInput";
 
 function Register() {
   const navigate = useNavigate();
@@ -53,7 +54,7 @@ function Register() {
             </div>
             <div className="mb-3">
               <label className="form-label">Password</label>
-              <input name="password" type="password" className="form-control" value={form.password} onChange={handleChange} required />
+              <PasswordInput name="password" value={form.password} onChange={handleChange} required />
             </div>
             <div className="mb-3">
               <label className="form-label">Phone</label>

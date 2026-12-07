@@ -1,6 +1,7 @@
 import { Routes, Route } from "react-router-dom";
 import MfaSetup from "./pages/MfaSetup";
 import Navbar from "./components/Navbar";
+import ProtectedRoute from "./components/ProtectedRoute";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -18,6 +19,11 @@ import MenuItems from "./pages/MenuItems";
 import StaffOrders from "./pages/StaffOrders";
 import Dashboard from "./pages/Dashboard";
 import Reports from "./pages/Reports";
+// who may open which pages (the same rules as the API)
+const CUSTOMER = ["Customer"];
+const ADMIN = ["Admin"];
+const STAFF = ["Admin", "Staff"];
+
 function App() {
   return (
     <div>
@@ -27,20 +33,28 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/menu" element={<Menu />} />
-        <Route path="/orders" element={<Orders />} />
-        <Route path="/cart" element={<Cart />} />
-        <Route path="/profile" element={<Profile />} />
-        <Route path="/checkout" element={<Checkout />} />
-        <Route path="/orders/:id" element={<OrderDetails />} />
-        <Route path="/admin/branches" element={<Branches />} />
-        <Route path="/admin/staff" element={<Staff />} />
-        <Route path="/admin/customers" element={<Customers />} />
-        <Route path="/admin/categories" element={<Categories />} />
-        <Route path="/admin/menu-items" element={<MenuItems />} />
-        <Route path="/admin/dashboard" element={<Dashboard />} />
-        <Route path="/admin/reports" element={<Reports />} />
-        <Route path="/staff/orders" element={<StaffOrders />} />
-        <Route path="/security" element={<MfaSetup />} />
+
+        {/* customers */}
+        <Route path="/orders" element={<ProtectedRoute roles={CUSTOMER}><Orders /></ProtectedRoute>} />
+        <Route path="/orders/:id" element={<ProtectedRoute roles={CUSTOMER}><OrderDetails /></ProtectedRoute>} />
+        <Route path="/cart" element={<ProtectedRoute roles={CUSTOMER}><Cart /></ProtectedRoute>} />
+        <Route path="/checkout" element={<ProtectedRoute roles={CUSTOMER}><Checkout /></ProtectedRoute>} />
+        <Route path="/profile" element={<ProtectedRoute roles={CUSTOMER}><Profile /></ProtectedRoute>} />
+
+        {/* admin */}
+        <Route path="/admin/branches" element={<ProtectedRoute roles={ADMIN}><Branches /></ProtectedRoute>} />
+        <Route path="/admin/staff" element={<ProtectedRoute roles={ADMIN}><Staff /></ProtectedRoute>} />
+        <Route path="/admin/customers" element={<ProtectedRoute roles={ADMIN}><Customers /></ProtectedRoute>} />
+        <Route path="/admin/categories" element={<ProtectedRoute roles={ADMIN}><Categories /></ProtectedRoute>} />
+        <Route path="/admin/menu-items" element={<ProtectedRoute roles={ADMIN}><MenuItems /></ProtectedRoute>} />
+        <Route path="/admin/dashboard" element={<ProtectedRoute roles={ADMIN}><Dashboard /></ProtectedRoute>} />
+        <Route path="/admin/reports" element={<ProtectedRoute roles={ADMIN}><Reports /></ProtectedRoute>} />
+
+        {/* staff and admin */}
+        <Route path="/staff/orders" element={<ProtectedRoute roles={STAFF}><StaffOrders /></ProtectedRoute>} />
+
+        {/* any logged in user */}
+        <Route path="/security" element={<ProtectedRoute><MfaSetup /></ProtectedRoute>} />
       </Routes>
     </div>
   );
