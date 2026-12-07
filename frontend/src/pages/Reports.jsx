@@ -14,20 +14,34 @@ function Reports() {
   const [error, setError] = useState(null);
 
   // Get the 3 reports for the chosen dates (empty dates = everything)
-  async function loadReports(fromDate, toDate) {
+  function fetchReports(fromDate, toDate) {
+    return Promise.all([
+      getSalesPerBranch(fromDate, toDate),
+      getTopItems(fromDate, toDate),
+      getOrdersByStatus(fromDate, toDate),
+    ]);
+  }
+
+  // Put the 3 results on the page
+  function showReports([salesData, topItemsData, statusData]) {
+    setSales(salesData);
+    setTopItems(topItemsData);
+    setStatuses(statusData);
+  }
+
+  // Used by the Show and Clear buttons
+  function loadReports(fromDate, toDate) {
     setError(null);
-    try {
-      setSales(await getSalesPerBranch(fromDate, toDate));
-      setTopItems(await getTopItems(fromDate, toDate));
-      setStatuses(await getOrdersByStatus(fromDate, toDate));
-    } catch (err) {
-      setError(err.message);
-    }
+    fetchReports(fromDate, toDate)
+      .then(showReports)
+      .catch((err) => setError(err.message));
   }
 
   // Run once when the page opens
   useEffect(() => {
-    loadReports("", "");
+    fetchReports("", "")
+      .then(showReports)
+      .catch((err) => setError(err.message));
   }, []);
 
   // Show report button

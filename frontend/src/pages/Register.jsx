@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import interiorImg from "../assets/restaurant_interior.PNG";
+import interiorImg from "../assets/restaurant_interior.png";
 import { register } from "../services/authService";
 
 function Register() {

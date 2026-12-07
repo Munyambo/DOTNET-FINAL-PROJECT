@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import heroImg from "../assets/Hero.jpeg";
 import burgerImg from "../assets/burger.jpeg";
 import pizzaImg from "../assets/pizza.jpeg";
-import interiorImg from "../assets/restaurant_interior.PNG";
+import interiorImg from "../assets/restaurant_interior.png";
 
 const services = [
   { title: "Browse the Menu", text: "See every available dish and drink, grouped by category." },
