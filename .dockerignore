@@ -1,0 +1,9 @@
+.git
+.github
+.idea
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/.env*
+backend/RMSWebApi.Tests

@@ -14,8 +14,13 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddScoped<IPasswordHasher<UsersR>, PasswordHasher<UsersR>>();
-builder.Services.AddDbContext<ApiContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+// A hosting platform sets DATABASE_URL; on our own machines appsettings.json is used
+var databaseUrl = builder.Configuration["DATABASE_URL"];
+var connectionString = string.IsNullOrEmpty(databaseUrl)
+    ? builder.Configuration.GetConnectionString("DefaultConnection")
+    : DatabaseUrl.ToConnectionString(databaseUrl);
+builder.Services.AddDbContext<ApiContext>(options => options.UseNpgsql(connectionString));
 
 // Controllers ( our API Endpoints)
 // Numbers are only numbers (fixes "integer | string" in Swagger)
@@ -55,6 +60,10 @@ builder.Services.AddCors(options =>
               .AllowAnyMethod());
 });
 
+// Behind a hosting platform's proxy every request seems to come from the proxy,
+// so the platform's header with the visitor's IP is used when one is configured
+var clientIpHeader = builder.Configuration["ClientIpHeader"];
+
 // rate limiting
 builder.Services.AddRateLimiter(options =>
 {
@@ -63,7 +72,9 @@ builder.Services.AddRateLimiter(options =>
     // login rule: 5 tries per minute, counted separately for each user (IP address)
     options.AddPolicy("login", httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            partitionKey: (string.IsNullOrEmpty(clientIpHeader) ? null : httpContext.Request.Headers[clientIpHeader].FirstOrDefault())
+                ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
             factory: _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = 5,
@@ -118,12 +129,23 @@ if (args.Length > 0 && args[0] == "create-admin")
     return 0;
 }
 
+// On the server, create or update the tables when the app starts
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    using var scope = app.Services.CreateScope();
+    scope.ServiceProvider.GetRequiredService<ApiContext>().Database.Migrate();
+}
+
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.UseSwaggerUI(options => options.SwaggerEndpoint("/openapi/v1.json", "RMS API"));
 }
+
+// Serve the built React site from wwwroot (it only exists in the Docker image)
+app.UseDefaultFiles();
+app.UseStaticFiles();
 
 app.UseCors("ReactApp");
 
@@ -134,6 +156,10 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+// An unknown API address is a 404; any other address is a React page
+app.MapFallback("api/{**path}", () => Results.NotFound());
+app.MapFallbackToFile("index.html");
 
 app.Run();
 return 0;
