@@ -6,11 +6,13 @@ import {
   deleteStaff,
 } from "../services/staffService";
 import { getBranches } from "../services/branchService";
+import { resetMfa } from "../services/authService";
 
 function Staff() {
   const [staffList, setStaffList] = useState([]);
   const [branches, setBranches] = useState([]);
   const [error, setError] = useState(null);
+  const [message, setMessage] = useState("");
 
   // Form fields
   const [editing, setEditing] = useState(null); // the staff being edited, or null
@@ -104,10 +106,23 @@ function Staff() {
     loadStaff();
   }
 
+  // Turn off MFA for a staff member who lost their phone
+  async function handleResetMfa(s) {
+    if (!window.confirm(`Turn off MFA for ${s.fullName}?`)) return;
+    setError(null);
+    setMessage("");
+    try {
+      setMessage(await resetMfa(s.userId));
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   return (
     <div className="container py-4">
       <h1>Staff</h1>
       {error && <div className="alert alert-danger">{error}</div>}
+      {message && <div className="alert alert-success">{message}</div>}
 
       <form onSubmit={handleSubmit} className="row g-2 mb-4">
         <div className="col-md-3">
@@ -230,6 +245,12 @@ function Staff() {
                   onClick={() => handleDelete(s.id)}
                 >
                   Delete
+                </button>
+                <button
+                  className="btn btn-warning btn-sm ms-1"
+                  onClick={() => handleResetMfa(s)}
+                >
+                  Reset MFA
                 </button>
               </td>
             </tr>

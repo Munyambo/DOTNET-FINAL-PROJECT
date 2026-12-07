@@ -43,3 +43,31 @@ export async function enableMfa(code) {
   await check(res);
   return res.text();
 }
+
+// WHO AM I (also says whether MFA is on)
+export async function getMe() {
+  const res = await fetch(`${API_URL}/Me`, { headers: getHeaders() });
+  await check(res);
+  return res.json();
+}
+
+// MFA OFF: needs the password and a current code
+export async function disableMfa(password, code) {
+  const res = await fetch(`${API_URL}/DisableMfa`, {
+    method: "POST",
+    headers: getHeaders(),
+    body: JSON.stringify({ password, code }),
+  });
+  await check(res);
+  return res.text();
+}
+
+// ADMIN: turn off MFA for a customer or staff member
+export async function resetMfa(userId) {
+  const res = await fetch(`${API_URL}/ResetMfa/${userId}`, {
+    method: "PUT",
+    headers: getHeaders(),
+  });
+  await check(res);
+  return res.text();
+}

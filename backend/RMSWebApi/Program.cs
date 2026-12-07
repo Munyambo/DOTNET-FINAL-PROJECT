@@ -129,6 +129,31 @@ if (args.Length > 0 && args[0] == "create-admin")
     return 0;
 }
 
+// Command line helper: dotnet run --project RMSWebApi -- reset-mfa <email>
+// For a locked-out user, including an admin who lost their phone.
+if (args.Length > 0 && args[0] == "reset-mfa")
+{
+    if (args.Length != 2)
+    {
+        Console.WriteLine("Usage: dotnet run --project RMSWebApi -- reset-mfa <email>");
+        return 1;
+    }
+
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<ApiContext>();
+    var user = db.UsersR.FirstOrDefault(u => u.Email == args[1]);
+    if (user == null)
+    {
+        Console.WriteLine($"No user with the email {args[1]}. Nothing was changed.");
+        return 1;
+    }
+
+    user.TurnOffMfa();
+    db.SaveChanges();
+    Console.WriteLine($"MFA is now off for {args[1]}.");
+    return 0;
+}
+
 // On the server, create or update the tables when the app starts
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {

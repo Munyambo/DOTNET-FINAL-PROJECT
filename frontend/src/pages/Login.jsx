@@ -40,6 +40,14 @@ function Login() {
     }
   };
 
+  // Leave the code screen and start again
+  const handleBack = () => {
+    setNeedCode(false);
+    setCode("");
+    setPassword("");
+    setError("");
+  };
+
     return (
     <div className="tw:flex tw:min-h-[80vh] tw:items-center tw:justify-center tw:bg-[var(--rms-surface)] tw:px-4 tw:py-10">
       <div className="rms-form tw:w-full tw:max-w-md tw:rounded-2xl tw:bg-white tw:p-8 tw:shadow-lg">
@@ -89,6 +97,11 @@ function Login() {
           <button type="submit" className="rms-btn tw:w-full">
             {needCode ? "Verify" : "Login"}
           </button>
+          {needCode && (
+            <button type="button" className="btn btn-link tw:mt-2 tw:w-full" onClick={handleBack}>
+              Back to login
+            </button>
+          )}
         </form>
 
         {!needCode && (
