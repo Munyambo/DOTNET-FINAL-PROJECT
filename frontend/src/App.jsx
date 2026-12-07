@@ -1,4 +1,4 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import MfaSetup from "./pages/MfaSetup";
 import Navbar from "./components/Navbar";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -32,7 +32,6 @@ function App() {
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
-        <Route path="/menu" element={<Menu />} />
 
         {/* customers */}
         <Route path="/orders" element={<ProtectedRoute roles={CUSTOMER}><Orders /></ProtectedRoute>} />
@@ -55,6 +54,10 @@ function App() {
 
         {/* any logged in user */}
         <Route path="/security" element={<ProtectedRoute><MfaSetup /></ProtectedRoute>} />
+        <Route path="/menu" element={<ProtectedRoute><Menu /></ProtectedRoute>} />
+
+        {/* unknown address: Login for visitors, Home for logged in users */}
+        <Route path="*" element={<ProtectedRoute><Navigate to="/" replace /></ProtectedRoute>} />
       </Routes>
     </div>
   );
