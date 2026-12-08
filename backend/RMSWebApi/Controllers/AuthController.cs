@@ -50,6 +50,41 @@ namespace RMSWebApi.Controllers
             return true;
         }
 
+        // Is MFA locked for this user? (after too many wrong codes)
+        private bool IsMfaLocked(UsersR user, out int secondsLeft)
+        {
+            secondsLeft = 0;
+            if (user.MfaLockedUntil == null || user.MfaLockedUntil <= DateTime.UtcNow) return false;
+
+            secondsLeft = (int)Math.Ceiling((user.MfaLockedUntil.Value - DateTime.UtcNow).TotalSeconds);
+            return true;
+        }
+
+        // Checks the code AND counts wrong ones: after too many, MFA is locked for a while.
+        // The caller must call SaveChanges() in both cases (right or wrong).
+        private bool CheckCodeWithLockout(UsersR user, string code)
+        {
+            if (UseCode(user, code))
+            {
+                user.FailedMfaAttempts = 0;
+                user.MfaLockedUntil = null;
+                return true;
+            }
+
+            user.FailedMfaAttempts++;
+            int maxWrong = _config.GetValue("RateLimits:MfaMaxWrongCodes", 5);
+            if (user.FailedMfaAttempts >= maxWrong)
+            {
+                int minutes = _config.GetValue("RateLimits:MfaLockoutMinutes", 1);
+                user.MfaLockedUntil = DateTime.UtcNow.AddMinutes(minutes);
+                user.FailedMfaAttempts = 0;
+            }
+            return false;
+        }
+
+
+
+
         //Login
         [EnableRateLimiting("login")]
         [HttpPost]
@@ -188,8 +223,14 @@ namespace RMSWebApi.Controllers
             var user = _context.UsersR.Find(userId);
             if (user == null || user.TwoFactorSecret == null) return BadRequest("Run SetupMfa first.");
 
-            if (!UseCode(user, request.Code))
+            if (IsMfaLocked(user, out int wait))
+                return StatusCode(429, $"Too many wrong codes. Try again in {wait} seconds.");
+
+            if (!CheckCodeWithLockout(user, request.Code))
+            {
+                _context.SaveChanges();   // save the wrong-code counter (and the lock)
                 return BadRequest("Wrong code. Try again.");
+            }
 
             user.TwoFactorEnabled = true;
             _context.SaveChanges();

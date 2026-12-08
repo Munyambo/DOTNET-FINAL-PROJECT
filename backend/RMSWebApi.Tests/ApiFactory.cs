@@ -23,6 +23,12 @@ public class ApiFactory : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+
+        // normal tests make many requests as the same user, so the limits are raised here
+        // (RateLimitTests uses low limits to prove the 429)
+        builder.UseSetting("RateLimits:GlobalPerMinute", "100000");
+        builder.UseSetting("RateLimits:OrdersPerMinute", "100000");
+
         builder.ConfigureServices(services =>
         {
             // remove the Npgsql registration of ApiContext

@@ -214,11 +214,17 @@ namespace RMSWebApi.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int>("FailedMfaAttempts")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
                     b.Property<long?>("LastUsedTotpStep")
                         .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("MfaLockedUntil")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()

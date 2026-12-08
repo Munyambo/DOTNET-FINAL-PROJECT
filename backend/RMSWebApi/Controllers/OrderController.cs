@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using RMSWebApi.Data;
 using RMSWebApi.Models;
 using System.Security.Claims;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace RMSWebApi.Controllers
 {
@@ -73,6 +74,7 @@ namespace RMSWebApi.Controllers
 
         // CHECKOUT: the customer places an order
         [Authorize(Roles = "Customer")]
+        [EnableRateLimiting("orders")]
         [HttpPost]
         public IActionResult Checkout(CheckoutRequest request)
         {
