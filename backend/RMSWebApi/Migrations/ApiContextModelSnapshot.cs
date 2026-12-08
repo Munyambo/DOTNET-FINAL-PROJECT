@@ -43,6 +43,37 @@ namespace RMSWebApi.Migrations
                     b.ToTable("Branches");
                 });
 
+            modelBuilder.Entity("RMSWebApi.Models.BranchStock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BranchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("MenuItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MenuItemId");
+
+                    b.HasIndex("BranchId", "MenuItemId")
+                        .IsUnique();
+
+                    b.ToTable("BranchStocks");
+                });
+
             modelBuilder.Entity("RMSWebApi.Models.Category", b =>
                 {
                     b.Property<Guid>("Id")
@@ -243,6 +274,25 @@ namespace RMSWebApi.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("UsersR");
+                });
+
+            modelBuilder.Entity("RMSWebApi.Models.BranchStock", b =>
+                {
+                    b.HasOne("RMSWebApi.Models.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("RMSWebApi.Models.MenuItem", "MenuItem")
+                        .WithMany()
+                        .HasForeignKey("MenuItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Branch");
+
+                    b.Navigation("MenuItem");
                 });
 
             modelBuilder.Entity("RMSWebApi.Models.MenuItem", b =>

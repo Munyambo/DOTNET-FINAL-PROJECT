@@ -77,6 +77,20 @@ public class ApiFactory : WebApplicationFactory<Program>
         db.SaveChanges();
     }
 
+    // give a branch some portions of a dish, straight in the test database
+    public void SetStock(Guid branchId, Guid menuItemId, int quantity)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApiContext>();
+        var stock = db.BranchStocks.FirstOrDefault(s => s.BranchId == branchId && s.MenuItemId == menuItemId);
+        if (stock == null)
+        {
+            stock = new BranchStock { BranchId = branchId, MenuItemId = menuItemId };
+            db.BranchStocks.Add(stock);
+        }
+        stock.Quantity = quantity;
+        db.SaveChanges();
+    }
     public async Task<string> LoginAsync(string email, string password)
     {
         var client = CreateClient();

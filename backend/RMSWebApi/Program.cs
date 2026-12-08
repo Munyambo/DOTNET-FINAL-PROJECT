@@ -29,6 +29,9 @@ builder.Services.AddControllers()
     .AddJsonOptions(options =>
         options.JsonSerializerOptions.NumberHandling = JsonNumberHandling.Strict);
 
+// memory cache: keeps often-read data (menu, categories, branches) inside the API for a short time
+builder.Services.AddMemoryCache();
+
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
 // 3. OpenAPI description of the API (used by the Swagger page)

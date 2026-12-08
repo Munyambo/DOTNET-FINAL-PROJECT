@@ -14,7 +14,7 @@ namespace RMSWebApi.Data
         public DbSet<Customer> Customers => Set<Customer>();
         public DbSet<Category> Categories => Set<Category>();
         public DbSet<MenuItem> MenuItems => Set<MenuItem>();
-        public DbSet<Order> Orders => Set<Order>();
+        public DbSet<Order> Orders => Set<Order>(); 
         public DbSet<OrderItem> OrderItems => Set<OrderItem>();
         public DbSet<BranchStock> BranchStocks => Set<BranchStock>();
     }

@@ -51,6 +51,8 @@ public class RateLimitTests : IClassFixture<StrictLimitsFactory>
         var item = (await (await admin.PostAsJsonAsync("/api/MenuItem/Create",
             new MenuItem { Name = "Limit burger", Price = 5m, CategoryId = category.Id })).Content.ReadFromJsonAsync<MenuItem>())!;
 
+        _factory.SetStock(branch.Id, item.Id, 100);   // ← add this line
+
         var customer = await _factory.CustomerClientAsync("orders-limit@test.com");
         var order = new { branchId = branch.Id, items = new[] { new { menuItemId = item.Id, quantity = 1 } } };
 
