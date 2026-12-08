@@ -19,6 +19,7 @@ import MenuItems from "./pages/MenuItems";
 import StaffOrders from "./pages/StaffOrders";
 import Dashboard from "./pages/Dashboard";
 import Reports from "./pages/Reports";
+import Stock from "./pages/Stock";
 // who may open which pages (the same rules as the API)
 const CUSTOMER = ["Customer"];
 const ADMIN = ["Admin"];
@@ -48,6 +49,7 @@ function App() {
         <Route path="/admin/menu-items" element={<ProtectedRoute roles={ADMIN}><MenuItems /></ProtectedRoute>} />
         <Route path="/admin/dashboard" element={<ProtectedRoute roles={ADMIN}><Dashboard /></ProtectedRoute>} />
         <Route path="/admin/reports" element={<ProtectedRoute roles={ADMIN}><Reports /></ProtectedRoute>} />
+        <Route path="/admin/stock" element={<ProtectedRoute roles={ADMIN}><Stock /></ProtectedRoute>} />
 
         {/* staff and admin */}
         <Route path="/staff/orders" element={<ProtectedRoute roles={STAFF}><StaffOrders /></ProtectedRoute>} />
