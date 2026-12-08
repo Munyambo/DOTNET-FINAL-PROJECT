@@ -2,6 +2,8 @@
 using Microsoft.AspNetCore.Mvc;
 using RMSWebApi.Data;
 using RMSWebApi.Models;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace RMSWebApi.Controllers
 {
@@ -10,10 +12,12 @@ namespace RMSWebApi.Controllers
     public class CategoryController : ControllerBase
     {
         private readonly ApiContext _context;
+        private readonly IMemoryCache _cache;
 
-        public CategoryController(ApiContext context)
+        public CategoryController(ApiContext context, IMemoryCache cache)
         {
             _context = context;
+             _cache = cache;
         }
 
         // CREATE
@@ -25,14 +29,21 @@ namespace RMSWebApi.Controllers
             var category = new Category { Name = request.Name };
             _context.Categories.Add(category);
             _context.SaveChanges();
+            _cache.Remove(CacheKeys.Categories);
+            _cache.Remove(CacheKeys.Menu);   // the menu shows category names too
             return Ok(category);
         }
 
-        // READ ALL (public, customers need it to browse the menu)
+        // READ ALL (public, customers need it to browse the menu). Cached.
         [HttpGet]
-        public IActionResult GetAll()
+        public async Task<IActionResult> GetAll()
         {
-            return Ok(_context.Categories.OrderBy(c => c.Name).ToList());
+            var categories = await _cache.GetOrCreateAsync(CacheKeys.Categories, async entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow = CacheKeys.Duration;
+                return await _context.Categories.AsNoTracking().OrderBy(c => c.Name).ToListAsync();
+            });
+            return Ok(categories);
         }
 
         // READ ONE
@@ -54,6 +65,8 @@ namespace RMSWebApi.Controllers
 
             existing.Name = category.Name;
             _context.SaveChanges();
+            _cache.Remove(CacheKeys.Categories);
+            _cache.Remove(CacheKeys.Menu);   // the menu shows category names too
             return Ok(existing);
         }
 
@@ -73,6 +86,8 @@ namespace RMSWebApi.Controllers
 
             _context.Categories.Remove(category);
             _context.SaveChanges();
+            _cache.Remove(CacheKeys.Categories);
+            _cache.Remove(CacheKeys.Menu);   // the menu shows category names too
             return Ok(category);
         }
     }
