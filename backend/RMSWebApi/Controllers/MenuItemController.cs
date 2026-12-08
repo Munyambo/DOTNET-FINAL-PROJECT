@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using RMSWebApi.Data;
 using RMSWebApi.Models;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace RMSWebApi.Controllers
 {
@@ -11,10 +12,12 @@ namespace RMSWebApi.Controllers
     public class MenuItemController : ControllerBase
     {
         private readonly ApiContext _context;
+        private readonly IMemoryCache _cache;
 
-        public MenuItemController(ApiContext context)
+        public MenuItemController(ApiContext context, IMemoryCache cache)
         {
             _context = context;
+            _cache = cache;
         }
 
         // Checks the parts of a menu item that the [Required] attributes cannot check
@@ -45,6 +48,7 @@ namespace RMSWebApi.Controllers
             };
             _context.MenuItems.Add(item);
             _context.SaveChanges();
+            _cache.Remove(CacheKeys.Menu);   // the menu changed: the next visitor gets the fresh one
             return Ok(item);
         }
 
@@ -60,15 +64,23 @@ namespace RMSWebApi.Controllers
             return Ok(items);
         }
 
-        // READ AVAILABLE ONLY (public, this is the customer menu), optionally for one category
+        // READ AVAILABLE ONLY (public, this is the customer menu), optionally for one category.
+        // Cached: the database is asked at most once a minute, or right after the menu changes.
         [HttpGet]
-        public IActionResult GetAvailable(Guid? categoryId)
+        public async Task<IActionResult> GetAvailable(Guid? categoryId)
         {
-            var items = _context.MenuItems
-                .Include(m => m.Category)
-                .Where(m => m.IsAvailable && (categoryId == null || m.CategoryId == categoryId))
-                .OrderBy(m => m.Name)
-                .ToList();
+            var menu = await _cache.GetOrCreateAsync(CacheKeys.Menu, async entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow = CacheKeys.Duration;
+                return await _context.MenuItems
+                    .AsNoTracking()
+                    .Include(m => m.Category)
+                    .Where(m => m.IsAvailable)
+                    .OrderBy(m => m.Name)
+                    .ToListAsync();
+            });
+
+            var items = categoryId == null ? menu! : menu!.Where(m => m.CategoryId == categoryId).ToList();
             return Ok(items);
         }
 
@@ -98,6 +110,7 @@ namespace RMSWebApi.Controllers
             existing.IsAvailable = item.IsAvailable;
             existing.CategoryId = item.CategoryId;
             _context.SaveChanges();
+            _cache.Remove(CacheKeys.Menu);   // the menu changed: the next visitor gets the fresh one
             return Ok(existing);
         }
 
@@ -118,6 +131,7 @@ namespace RMSWebApi.Controllers
 
             _context.MenuItems.Remove(item);
             _context.SaveChanges();
+            _cache.Remove(CacheKeys.Menu);   // the menu changed: the next visitor gets the fresh one
             return Ok(item);
         }
     }

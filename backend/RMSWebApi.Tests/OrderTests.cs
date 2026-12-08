@@ -13,7 +13,7 @@ public class OrderTests : IClassFixture<ApiFactory>
     // a branch, a category and two menu items (Pizza 10.00, Juice 2.50)
     private record Setup(Branch Branch, MenuItem Pizza, MenuItem Juice);
 
-    private static async Task<Setup> SetupAsync(HttpClient admin, string tag)
+    private async Task<Setup> SetupAsync(HttpClient admin, string tag)
     {
         var branch = (await (await admin.PostAsJsonAsync("/api/Branch/Create", new Branch { Name = $"Branch {tag}" })).Content.ReadFromJsonAsync<Branch>())!;
         var category = (await (await admin.PostAsJsonAsync("/api/Category/Create", new Category { Name = $"Category {tag}" })).Content.ReadFromJsonAsync<Category>())!;
@@ -21,6 +21,8 @@ public class OrderTests : IClassFixture<ApiFactory>
             new MenuItem { Name = $"Pizza {tag}", Price = 10.00m, CategoryId = category.Id })).Content.ReadFromJsonAsync<MenuItem>())!;
         var juice = (await (await admin.PostAsJsonAsync("/api/MenuItem/Create",
             new MenuItem { Name = $"Juice {tag}", Price = 2.50m, CategoryId = category.Id })).Content.ReadFromJsonAsync<MenuItem>())!;
+        _factory.SetStock(branch.Id, pizza.Id, 100);
+        _factory.SetStock(branch.Id, juice.Id, 100);
         return new Setup(branch, pizza, juice);
     }
 

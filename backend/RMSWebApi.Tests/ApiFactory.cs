@@ -23,6 +23,12 @@ public class ApiFactory : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+
+        // normal tests make many requests as the same user, so the limits are raised here
+        // (RateLimitTests uses low limits to prove the 429)
+        builder.UseSetting("RateLimits:GlobalPerMinute", "100000");
+        builder.UseSetting("RateLimits:OrdersPerMinute", "100000");
+
         builder.ConfigureServices(services =>
         {
             // remove the Npgsql registration of ApiContext
@@ -71,6 +77,20 @@ public class ApiFactory : WebApplicationFactory<Program>
         db.SaveChanges();
     }
 
+    // give a branch some portions of a dish, straight in the test database
+    public void SetStock(Guid branchId, Guid menuItemId, int quantity)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApiContext>();
+        var stock = db.BranchStocks.FirstOrDefault(s => s.BranchId == branchId && s.MenuItemId == menuItemId);
+        if (stock == null)
+        {
+            stock = new BranchStock { BranchId = branchId, MenuItemId = menuItemId };
+            db.BranchStocks.Add(stock);
+        }
+        stock.Quantity = quantity;
+        db.SaveChanges();
+    }
     public async Task<string> LoginAsync(string email, string password)
     {
         var client = CreateClient();

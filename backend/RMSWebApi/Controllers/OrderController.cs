@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using RMSWebApi.Data;
 using RMSWebApi.Models;
 using System.Security.Claims;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace RMSWebApi.Controllers
 {
@@ -73,6 +74,7 @@ namespace RMSWebApi.Controllers
 
         // CHECKOUT: the customer places an order
         [Authorize(Roles = "Customer")]
+        [EnableRateLimiting("orders")]
         [HttpPost]
         public IActionResult Checkout(CheckoutRequest request)
         {
@@ -95,6 +97,34 @@ namespace RMSWebApi.Controllers
                     return BadRequest($"{menuItem.Name} is not available.");
             }
 
+            // STOCK: how many portions of each dish this order needs
+            // (the same dish can be on several lines, so add them up)
+            var needed = request.Items
+                .GroupBy(i => i.MenuItemId)
+                .ToDictionary(g => g.Key, g => g.Sum(i => i.Quantity));
+
+            // the stock rows of this branch for these dishes (no row = 0 portions)
+            var stocks = _context.BranchStocks
+                .Where(s => s.BranchId == request.BranchId && ids.Contains(s.MenuItemId))
+                .ToDictionary(s => s.MenuItemId);
+
+            foreach (var (menuItemId, quantity) in needed)
+            {
+                int available = stocks.TryGetValue(menuItemId, out var stock) ? stock.Quantity : 0;
+                if (available < quantity)
+                {
+                    var name = menuItems[menuItemId].Name;
+                    return BadRequest(available == 0
+                        ? $"Sorry, {name} is out of stock at this branch."
+                        : $"Sorry, only {available} {name} left at this branch.");
+                }
+            }
+
+            // enough of everything: take the portions out of the stock
+            // (saved together with the order below: all or nothing)
+            foreach (var (menuItemId, quantity) in needed)
+                stocks[menuItemId].Quantity -= quantity;
+
             var order = new Order
             {
                 CustomerId = customer.Id,
@@ -114,9 +144,17 @@ namespace RMSWebApi.Controllers
             }
             order.TotalAmount = order.Items.Sum(i => i.UnitPrice * i.Quantity);
 
-            // one SaveChanges saves the order and all its items together (all or nothing)
+            // one SaveChanges saves the order, its items AND the new stock together (all or nothing)
             _context.Orders.Add(order);
-            _context.SaveChanges();
+            try
+            {
+                _context.SaveChanges();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                // another order changed the same stock between our read and our save
+                return Conflict("The stock just changed while you were ordering. Please try again.");
+            }
 
             return Ok(ToDto(OrdersWithDetails().First(o => o.Id == order.Id)));
         }

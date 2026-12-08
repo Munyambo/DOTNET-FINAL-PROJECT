@@ -2,6 +2,8 @@
 using RMSWebApi.Data;
 using RMSWebApi.Models;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace RMSWebApi.Controllers
 {
@@ -10,10 +12,12 @@ namespace RMSWebApi.Controllers
     public class BranchController : ControllerBase
     {
         private readonly ApiContext _context;
+        private readonly IMemoryCache _cache;
 
-        public BranchController(ApiContext context)
+        public BranchController(ApiContext context, IMemoryCache cache)
         {
             _context = context;
+            _cache = cache;
         }
 
         //CREATE
@@ -30,20 +34,24 @@ namespace RMSWebApi.Controllers
             };
             _context.Branches.Add(branch);
             _context.SaveChanges();
+            _cache.Remove(CacheKeys.Branches);
             return Ok(branch);
         }
 
-        //VIEW ALL
-       
+        //VIEW ALL (public: customers choose a branch at checkout). Cached.
         [HttpGet]
-        public IActionResult GetAll()
+        public async Task<IActionResult> GetAll()
         {
-            var result = _context.Branches.ToList();
-            return Ok(result);
+            var branches = await _cache.GetOrCreateAsync(CacheKeys.Branches, async entry =>
+            {
+                entry.AbsoluteExpirationRelativeToNow = CacheKeys.Duration;
+                return await _context.Branches.AsNoTracking().ToListAsync();
+            });
+            return Ok(branches);
         }
 
         //VIEW ONE
-        
+
         [HttpGet("{id:guid}")]
         public IActionResult Get(Guid id)
         {
@@ -62,6 +70,7 @@ namespace RMSWebApi.Controllers
         {
             _context.Branches.Update(branch);
             _context.SaveChanges();
+            _cache.Remove(CacheKeys.Branches);
             return Ok(branch);
         }
 
@@ -84,6 +93,7 @@ namespace RMSWebApi.Controllers
 
             _context.Branches.Remove(branch);
             _context.SaveChanges();
+            _cache.Remove(CacheKeys.Branches);
             return Ok(branch);
         }
     }

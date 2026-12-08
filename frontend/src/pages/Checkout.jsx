@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { getBranches } from "../services/branchService";
 import { getCart, clearCart, getTotal } from "../services/cartService";
 import { checkout } from "../services/orderService";
+import { getStockForBranch } from "../services/stockService";
 
 function Checkout() {
   const navigate = useNavigate();
@@ -11,6 +12,7 @@ function Checkout() {
   const [branchId, setBranchId] = useState("");
   const [instructions, setInstructions] = useState("");
   const [error, setError] = useState("");
+  const [stock, setStock] = useState(null); // portions left at the chosen branch, by dish id
 
   // Run once when the page opens: load the branches
   useEffect(() => {
@@ -18,6 +20,22 @@ function Checkout() {
       .then((data) => setBranches(data))
       .catch((err) => setError(err.message));
   }, []);
+
+  // Choosing a branch also loads how many portions it has left of each dish
+  const handleBranchChange = (id) => {
+    setBranchId(id);
+    setStock(null);
+    if (!id) return;
+    getStockForBranch(id)
+      .then((rows) => setStock(Object.fromEntries(rows.map((r) => [r.menuItemId, r.quantity]))))
+      .catch((err) => setError(err.message));
+  };
+
+  // How many portions of a dish are left (null = no branch chosen yet)
+  const portionsLeft = (id) => (stock ? (stock[id] ?? 0) : null);
+
+  // Any dish in the cart that this branch cannot make enough of?
+  const notEnough = stock !== null && cart.some((c) => portionsLeft(c.id) < c.quantity);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -73,7 +91,19 @@ function Checkout() {
                   key={c.id}
                   className="tw:flex tw:justify-between tw:border-b tw:border-slate-100 tw:py-2 tw:text-sm tw:text-slate-700"
                 >
-                  <span>{c.name} x {c.quantity}</span>
+                  <span>
+                    {c.name} x {c.quantity}
+                    {portionsLeft(c.id) !== null && (
+                      <span
+                        className={
+                          "tw:ml-2 tw:text-xs tw:font-semibold " +
+                          (portionsLeft(c.id) >= c.quantity ? "tw:text-green-600" : "tw:text-red-600")
+                        }
+                      >
+                        {portionsLeft(c.id) === 0 ? "out of stock" : `${portionsLeft(c.id)} left`}
+                      </span>
+                    )}
+                  </span>
                   <span>{c.price * c.quantity}</span>
                 </li>
               ))}
@@ -95,7 +125,7 @@ function Checkout() {
                 <select
                   className="form-select"
                   value={branchId}
-                  onChange={(e) => setBranchId(e.target.value)}
+                  onChange={(e) => handleBranchChange(e.target.value)}
                   required
                 >
                   <option value="">Choose a branch...</option>
@@ -115,7 +145,13 @@ function Checkout() {
                 />
               </div>
 
-              <button type="submit" className="rms-btn tw:w-full">Place Order</button>
+              {notEnough && (
+                <div className="alert alert-warning">
+                  This branch does not have enough of some dishes. Lower the quantity in your cart or choose another branch.
+                </div>
+              )}
+
+              <button type="submit" className="rms-btn tw:w-full" disabled={notEnough}>Place Order</button>
             </form>
           </div>
         </div>

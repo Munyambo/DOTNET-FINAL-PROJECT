@@ -151,6 +151,26 @@ public class AuthTests : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.BadRequest, again.StatusCode);
     }
 
+    [Fact]
+    public async Task Mfa_FiveWrongCodes_LocksMfaForAWhile()
+    {
+        var client = await _factory.CustomerClientAsync("mfa-lock@test.com");
+        var setup = await client.PostAsync("/api/Auth/SetupMfa", null);
+        var secret = (await setup.Content.ReadFromJsonAsync<SetupResult>())!.Secret;
+
+        // 5 wrong codes: each one is just "wrong"
+        for (int i = 0; i < 5; i++)
+        {
+            var wrong = await client.PostAsJsonAsync("/api/Auth/EnableMfa", new MfaCodeRequest { Code = "000000" });
+            Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
+        }
+
+        // now MFA is locked: even the RIGHT code is refused for a while
+        var rightCode = new Totp(Base32Encoding.ToBytes(secret)).ComputeTotp();
+        var locked = await client.PostAsJsonAsync("/api/Auth/EnableMfa", new MfaCodeRequest { Code = rightCode });
+        Assert.Equal(HttpStatusCode.TooManyRequests, locked.StatusCode);
+    }
+
     // registers a customer, turns MFA on and returns their client and secret
     private async Task<(HttpClient Client, string Secret)> MfaCustomerAsync(string email)
     {

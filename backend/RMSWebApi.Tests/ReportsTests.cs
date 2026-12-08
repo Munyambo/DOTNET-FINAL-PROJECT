@@ -37,6 +37,11 @@ public class ReportsTests : IDisposable
         var category = (await (await _admin.PostAsJsonAsync("/api/Category/Create", new Category { Name = "Food" })).Content.ReadFromJsonAsync<Category>())!;
         _pizza = await CreateItemAsync("Pizza", 10.00m, category.Id);
         _juice = await CreateItemAsync("Juice", 2.50m, category.Id);
+        // stock so the orders below can be placed
+        _factory.SetStock(_branchA.Id, _pizza.Id, 100);
+        _factory.SetStock(_branchA.Id, _juice.Id, 100);
+        _factory.SetStock(_branchB.Id, _pizza.Id, 100);
+        _factory.SetStock(_branchB.Id, _juice.Id, 100);
 
         await OrderAsync(_branchA, OrderStatus.Completed, (_pizza, 2), (_juice, 2));
         await OrderAsync(_branchA, OrderStatus.Completed, (_pizza, 1));
@@ -54,6 +59,9 @@ public class ReportsTests : IDisposable
     // places an order as the customer, then sets the wanted status as the admin
     private async Task<Guid> OrderAsync(Branch branch, string status, params (MenuItem Item, int Quantity)[] lines)
     {
+        // reports are not about stock: make sure the branch has enough of every dish
+        foreach (var l in lines) _factory.SetStock(branch.Id, l.Item.Id, 1000);
+
         var res = await _customer.PostAsJsonAsync("/api/Order/Checkout", new
         {
             branchId = branch.Id,

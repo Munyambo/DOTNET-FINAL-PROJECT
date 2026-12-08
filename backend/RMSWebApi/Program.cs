@@ -9,6 +9,7 @@ using System.Text;
 using Microsoft.OpenApi;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
+using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -27,6 +28,9 @@ builder.Services.AddDbContext<ApiContext>(options => options.UseNpgsql(connectio
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
         options.JsonSerializerOptions.NumberHandling = JsonNumberHandling.Strict);
+
+// memory cache: keeps often-read data (menu, categories, branches) inside the API for a short time
+builder.Services.AddMemoryCache();
 
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
@@ -65,21 +69,60 @@ builder.Services.AddCors(options =>
 var clientIpHeader = builder.Configuration["ClientIpHeader"];
 
 // rate limiting
+// Rate limit numbers come from appsettings.json ("RateLimits")
+var limits = builder.Configuration.GetSection("RateLimits");
+int globalPerMinute = limits.GetValue("GlobalPerMinute", 50);
+int loginPerMinute = limits.GetValue("LoginPerMinute", 5);
+int ordersPerMinute = limits.GetValue("OrdersPerMinute", 10);
+
+// The visitor's IP (behind Render we read the real IP from a header)
+string ClientIp(HttpContext ctx) =>
+    (string.IsNullOrEmpty(clientIpHeader) ? null : ctx.Request.Headers[clientIpHeader].FirstOrDefault())
+    ?? ctx.Connection.RemoteIpAddress?.ToString()
+    ?? "unknown";
+
+// Logged in: count per user (from the token). Not logged in: count per IP.
+string ClientKey(HttpContext ctx)
+{
+    var userId = ctx.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    return userId != null ? "user:" + userId : "ip:" + ClientIp(ctx);
+}
+
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-    // login rule: 5 tries per minute, counted separately for each user (IP address)
-    options.AddPolicy("login", httpContext =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: (string.IsNullOrEmpty(clientIpHeader) ? null : httpContext.Request.Headers[clientIpHeader].FirstOrDefault())
-                ?? httpContext.Connection.RemoteIpAddress?.ToString()
-                ?? "unknown",
-            factory: _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = 5,
-                Window = TimeSpan.FromMinutes(1)
-            }));
+    // A clear message + "Retry-After" (how many seconds to wait)
+    options.OnRejected = async (context, token) =>
+    {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+            context.HttpContext.Response.Headers.RetryAfter = ((int)retryAfter.TotalSeconds).ToString();
+        await context.HttpContext.Response.WriteAsync("Too many requests. Please wait a moment and try again.", token);
+    };
+
+    // GLOBAL: every endpoint, 50 requests per minute per user (or per IP)
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx =>
+        RateLimitPartition.GetFixedWindowLimiter(ClientKey(ctx), _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = globalPerMinute,
+            Window = TimeSpan.FromMinutes(1)
+        }));
+
+    // LOGIN / REGISTER: 5 per minute per IP (stops password guessing)
+    options.AddPolicy("login", ctx =>
+        RateLimitPartition.GetFixedWindowLimiter(ClientIp(ctx), _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = loginPerMinute,
+            Window = TimeSpan.FromMinutes(1)
+        }));
+
+    // ORDERS: 10 checkouts per minute per user (stops order spam)
+    options.AddPolicy("orders", ctx =>
+        RateLimitPartition.GetFixedWindowLimiter(ClientKey(ctx), _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = ordersPerMinute,
+            Window = TimeSpan.FromMinutes(1)
+        }));
 });
 
 // guard who checks the stamp on the wristband (JWT) to see if it is valid and not expired
@@ -174,9 +217,9 @@ app.UseStaticFiles();
 
 app.UseCors("ReactApp");
 
-app.UseRateLimiter();
-
 app.UseAuthentication();
+
+app.UseRateLimiter();
 
 app.UseAuthorization();
 
